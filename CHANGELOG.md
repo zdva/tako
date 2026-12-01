@@ -15,7 +15,15 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 - Local shells run in a pseudo-terminal Tako owns, and they take part in
   synchronized input. The 0.1.0 note that local terminals used MyGo's built-in
-  PTY describes that version.
+  PTY   describes that version.
+
+### Fixed
+
+- A local terminal's footer shows this computer's CPU, memory and disk (and
+  GPU when `nvidia-smi` or `rocm-smi` is present). Several local blocks share
+  one reading. Click the footer, use the monitor shortcut, the block menu or
+  the command palette to open the monitor page. An SSH block still shows that
+  server.
 
 ### Changed
 

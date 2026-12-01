@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/zdva/tako/internal/model"
+	"github.com/zdva/tako/internal/monitor"
 	"github.com/zdva/tako/internal/settings"
 	"github.com/zdva/tako/internal/workspace"
 )
@@ -100,12 +101,17 @@ func (a *App) commands() []paletteItem {
 	cmds = append(cmds, paletteItem{section: sec, title: a.T(kCmdOSC7), run: a.copyOSC7Hook})
 	seen := map[model.ID]bool{}
 	for _, b := range a.d.Model.Blocks() {
-		if b.Kind != workspace.KindSSH || seen[b.HostID] {
+		id := machineID(b)
+		if id == "" || seen[id] {
 			continue
 		}
-		seen[b.HostID] = true
-		id := b.HostID
-		cmds = append(cmds, paletteItem{section: sec, title: a.T(kCmdMonitorHost, b.Name), run: func() { a.openMonitor(id) }})
+		seen[id] = true
+		title := b.Name
+		if id == monitor.LocalID {
+			title = a.T(kXferLocal)
+		}
+		host := id
+		cmds = append(cmds, paletteItem{section: sec, title: a.T(kCmdMonitorHost, title), run: func() { a.openMonitor(host) }})
 	}
 	if b := a.d.Model.Focused(); b != nil {
 		cmds = append(cmds,

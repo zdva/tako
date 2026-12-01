@@ -231,8 +231,9 @@ func (b *Block) Link() session.StateChange {
 	return b.sess.State()
 }
 
-// Session returns the block's SSH session, nil for a local block. The monitor
-// runs its commands on it.
+// Session returns the block's SSH session, nil for a local block. SSH
+// monitoring runs its commands on it; a local block is measured on this
+// computer.
 func (b *Block) Session() *session.Session { return b.sess }
 
 // Reconnect retries an SSH block's connection at once.

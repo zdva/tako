@@ -19,7 +19,7 @@ The GitHub landing page is the [Chinese README](README.md). This file is the sam
 - **Minimap.** See which blocks are synced, click or drag a box to select, and drag squares to reorder.
 - **SSH.** Password, public key (OpenSSH, PEM, PuTTY `.ppk`), SSH agent and keyboard-interactive authentication; jump-host chains; SOCKS5 and HTTP proxies.
 - **Host keys.** Tako keeps its own `known_hosts`. A changed key is refused, and both fingerprints are shown.
-- **Monitoring**, with nothing installed on the server. Each SSH block's footer shows CPU, memory and disk, and GPU when `nvidia-smi` or `rocm-smi` is present. Click the footer for the monitor page.
+- **Monitoring**, with nothing installed on the server. Each block's footer shows CPU, memory and disk, and GPU when `nvidia-smi` or `rocm-smi` is present. A local terminal shows this computer; an SSH block shows that server. Click the footer for the monitor page.
 - **File transfer.** Upload, download, and copy between two servers (through this computer, or directly with `scp` / `rsync` if you allow that in Settings). The queue can pause and resume.
 - **Host library.** Import from `~/.ssh/config`, Xshell, SecureCRT and Termius. An export contains no passwords.
 - **Settings apply at once.** Language, light/dark, terminal color scheme (including an iTerm2 `.itermcolors` import), font, keepalive, monitoring and transfers.

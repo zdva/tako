@@ -30,11 +30,13 @@ func (a *App) blockMenu(m *ui.Menu, b *workspace.Block) {
 		mod.ToggleZoom(b)
 	}
 	a.moveToMenu(m, b)
-	if b.Kind == workspace.KindSSH {
+	if id := machineID(b); id != "" {
 		m.Separator()
 		if menuKey(m.Item(a.T(kCmdMonitor)), actMonitor).Chosen() {
-			a.openMonitor(b.HostID)
+			a.openMonitor(id)
 		}
+	}
+	if b.Kind == workspace.KindSSH {
 		if menuKey(m.Item(a.T(kXferMenu)), actTransfer).Chosen() {
 			a.openTransfer(b.HostID)
 		}
