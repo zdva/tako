@@ -29,6 +29,7 @@ internal/layout     pure geometry: grid, minimap
 internal/hostlib    host library (hosts.json), tags, import/export
 internal/importer   ~/.ssh/config importer
 internal/transport  ports (Transport, Shell, Prompter) + transport/ssh adapter
+internal/files      editor open/save (UTF-8, size limit, conflict, same-dir rename)
 internal/secrets    Store port, encrypted file, in-memory session fallback
 internal/store      atomic JSON documents, directory lock, backups, Dirs
 internal/settings   settings.json

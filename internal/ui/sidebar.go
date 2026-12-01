@@ -178,6 +178,9 @@ func (a *App) hostMenu(m *ui.Menu, h model.Host, st hostState) {
 		}
 	}
 	m.Separator()
+	if m.Item(a.T(kFilesMenu)).Chosen() {
+		a.openFiles(h.ID, "")
+	}
 	if m.Item(a.T(kXferMenu)).Chosen() {
 		a.openTransfer(h.ID)
 	}

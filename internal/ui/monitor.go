@@ -144,16 +144,13 @@ func (a *App) level(p float64) ui.Color {
 	return a.tk.Green
 }
 
-// blockFooter holds the block's resource readings: CPU, memory, disk and, when
-// the machine has them, GPUs, each as a small bar with its percentage. Clicking
-// it opens the monitor page.
+// blockFooter is the block's 32px footer. The resource readings are the only
+// control that opens the monitor page. The path is a separate control that
+// opens the file manager at the shell's directory.
 func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
 	id := machineID(b)
-	row := ui.Row(c).Key("foot").Height(blockFoot).Padding(0, 12).Gap(14).Background(a.tk.Surface2).Shrink(0)
-	row.AlignItems(ui.Center)
-	if id != "" {
-		row.Cursor(ui.CursorPointer).Focusable().Role(ui.RoleButton).Label(a.T(kMonOpen, b.Name))
-	}
+	row := ui.Row(c).Key("foot").Height(blockFoot).Padding(0, 12).Gap(8).Background(a.tk.Surface2).Shrink(0)
+	row.AlignItems(ui.Center).Role(ui.RoleGroup).Label(a.T(kFilesFooter, b.Name))
 	var s *monitor.Series
 	if a.d.Monitor != nil && id != "" {
 		s = a.d.Monitor.Series(id)
@@ -166,26 +163,51 @@ func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
 		failing, _ = s.Failing()
 	}
 	row.Children(func() {
-		type meter struct {
-			label string
-			value float64
+		meters := ui.Row(c).Key("meters").Grow(1).MinWidth(0).Height(blockFoot).Gap(14).AlignItems(ui.Center)
+		if id != "" {
+			meters.Cursor(ui.CursorPointer).Focusable().Role(ui.RoleButton).Label(a.T(kMonOpen, b.Name))
 		}
-		meters := []meter{{a.T(kMetricCPU), p.CPU}, {a.T(kMetricMem), p.MemPercent()}, {a.T(kMetricDisk), p.DiskMax()}}
-		if len(p.GPUs) > 0 {
-			meters = append(meters, meter{a.T(kMetricGPU), p.GPUUtil()})
+		meters.Children(func() {
+			type meter struct {
+				label string
+				value float64
+			}
+			readings := []meter{{a.T(kMetricCPU), p.CPU}, {a.T(kMetricMem), p.MemPercent()}, {a.T(kMetricDisk), p.DiskMax()}}
+			if len(p.GPUs) > 0 {
+				readings = append(readings, meter{a.T(kMetricGPU), p.GPUUtil()})
+			}
+			if !have {
+				readings = readings[:3]
+			}
+			for _, m := range readings {
+				a.meter(c, m.label, m.value, have && !failing)
+			}
+			if have && p.Latency > 0 {
+				a.caption(c, fmt.Sprintf("%d ms", max(int(p.Latency.Round(time.Millisecond)/time.Millisecond), 1))).NoWrap().Shrink(0)
+			}
+		})
+		if id != "" && meters.Clicked() {
+			a.openMonitor(id)
 		}
-		if !have {
-			meters = meters[:3]
-		}
-		for _, m := range meters {
-			a.meter(c, m.label, m.value, have && !failing)
-		}
-		if have && p.Latency > 0 {
-			a.caption(c, fmt.Sprintf("%d ms", max(int(p.Latency.Round(time.Millisecond)/time.Millisecond), 1))).NoWrap().Shrink(0)
-		}
+		a.folderChip(c, b)
 	})
-	if id != "" && row.Clicked() {
-		a.openMonitor(id)
+}
+
+// folderChip is the footer's path. An empty shell directory is shown as ~
+// and opens the home directory.
+func (a *App) folderChip(c *ui.Context, b *workspace.Block) {
+	label := "~"
+	if t := b.ActiveTab(); t != nil && t.Dir() != "" {
+		label = t.Dir()
+	}
+	chip := ui.Row(c).Key("path").Height(blockFoot).Padding(0, 8).Gap(4).AlignItems(ui.Center).Shrink(1).MaxWidth(260).MinWidth(36)
+	chip.Cursor(ui.CursorPointer).Focusable().Role(ui.RoleButton).Label(a.T(kFilesPath, label))
+	chip.Children(func() {
+		ui.Icon(c, iconFolder).FontSize(12).TextColor(a.tk.Text3)
+		ui.Text(c, label).FontSize(11).TextColor(a.tk.Text2).SingleLine().Ellipsis("…").MinWidth(0)
+	})
+	if chip.Clicked() {
+		a.openFilesForBlock(b)
 	}
 }
 
@@ -209,7 +231,7 @@ func (a *App) meter(c *ui.Context, label string, value float64, ok bool) {
 // overlayOpen reports whether a dialog, the palette or a sheet is showing,
 // which then owns Escape.
 func (a *App) overlayOpen() bool {
-	return a.palette.open || a.settings.open || a.sheet.open || a.xfer.open
+	return a.palette.open || a.settings.open || a.sheet.open || a.xfer.open || a.files.open
 }
 
 // toggleMonitor opens the focused block's monitor, or closes the page.

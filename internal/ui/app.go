@@ -129,6 +129,7 @@ type App struct {
 	find         findState
 	mon          monitorUI
 	xfer         transferUI
+	files        filesUI
 	// jobState is what OnJob last saw, so a progress tick wakes the window
 	// only while the sheet shows it.
 	jobMu    sync.Mutex
@@ -257,6 +258,7 @@ func (a *App) Build(c *ui.Context) {
 		a.sheet.build(c, a)
 		a.paletteView(c)
 		a.settingsView(c)
+		a.filesSheet(c)
 		a.transferSheet(c)
 		a.promptView(c)
 		a.deleteView(c)

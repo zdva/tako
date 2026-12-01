@@ -97,6 +97,7 @@ func (a *App) commands() []paletteItem {
 		{section: sec, title: a.T(kSettings), hint: hint(actSettings), run: do(actSettings)},
 		{section: sec, title: a.T(kCmdMonitor), hint: hint(actMonitor), run: do(actMonitor)},
 		{section: sec, title: a.T(kCmdTransfer), hint: hint(actTransfer), run: do(actTransfer)},
+		{id: "files", section: sec, title: a.T(kFilesMenu), hint: hint(actFiles), run: do(actFiles)},
 	}
 	cmds = append(cmds, paletteItem{section: sec, title: a.T(kCmdOSC7), run: a.copyOSC7Hook})
 	seen := map[model.ID]bool{}

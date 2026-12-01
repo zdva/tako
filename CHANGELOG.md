@@ -16,13 +16,19 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 - Local shells run in a pseudo-terminal Tako owns, and they take part in
   synchronized input. The 0.1.0 note that local terminals used MyGo's built-in
   PTY   describes that version.
+- File manager (`⌘⌥E`): one sheet for the current machine. A host's menu opens
+  that host's home; the block menu, the footer path, the command palette and
+  the shortcut open the session directory (OSC 7, else where the tab started,
+  else home). Text files up to 8 MiB open in editor tabs inside the sheet.
+  Upload and download join the existing transfer queue.
 
 ### Fixed
 
 - A local terminal's footer shows this computer's CPU, memory and disk (and
   GPU when `nvidia-smi` or `rocm-smi` is present). Several local blocks share
-  one reading. Click the footer, use the monitor shortcut, the block menu or
-  the command palette to open the monitor page. An SSH block still shows that
+  one reading. Click the resource readings, use the monitor shortcut, the block
+  menu or the command palette to open the monitor page. The path at the other
+  end of the footer opens the file manager. An SSH block still shows that
   server.
 
 ### Changed
