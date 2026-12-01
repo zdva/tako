@@ -341,7 +341,9 @@ func TestFiles_FindStaysWithTheEditor(t *testing.T) {
 		return ok
 	})
 	h.focusEditor("note.txt")
-	h.tt.Key(ui.Ctrl, ui.KeyF)
+	// The editor's find is ⌘F on macOS and Ctrl+F elsewhere. ui.Cmd is that
+	// modifier. Ctrl+F on macOS moves the caret.
+	h.tt.Key(ui.Cmd, ui.KeyF)
 	h.waitFor("editor find", func() bool {
 		_, ok := h.tt.AccessByRole(ui.RoleToolbar, "Find")
 		return ok
