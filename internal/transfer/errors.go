@@ -3,6 +3,7 @@ package transfer
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"strings"
 	"syscall"
@@ -48,9 +49,16 @@ func isNetwork(err error) bool {
 	return false
 }
 
-// isNotExist recognizes "no such file" from SFTP, which does not wrap
-// fs.ErrNotExist in every path.
+// isNotExist recognizes a missing file. The operating system wraps
+// fs.ErrNotExist; Windows says "cannot find the file specified", which is
+// not the Linux phrase. SFTP often returns only that phrase.
 func isNotExist(err error) bool {
-	return strings.Contains(strings.ToLower(err.Error()), "not exist") ||
-		strings.Contains(strings.ToLower(err.Error()), "no such file")
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "not exist") || strings.Contains(msg, "no such file")
 }
