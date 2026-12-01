@@ -31,9 +31,13 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
   (that command may prompt) or typed again. See ADR 0023.
 - Visual v2: design tokens (colors, radii, shadows, type), chrome spacing, and
   a full redraw of UI glyphs plus OS marks (`iconSync`, faceless Linux Tux,
-  four-pane Windows, Apple silhouette). App icon is a geometric coral octopus
-  with platform exports (`icns` / `ico` / PNG / SVG). Features, IA, and
-  shortcuts are unchanged; light terminals stay white.
+  four-pane Windows, Apple silhouette). Features, IA, and shortcuts are
+  unchanged; light terminals stay white.
+- The sync and primary accent is indigo. The desktop icon is exported from
+  `resources/icon-source.png` (`resources/icon.png`, `resources/icons/`); the
+  sidebar uses `internal/ui/assets/brand-light.png` in light mode and
+  `brand.png` in dark mode. The glyph list is
+  [docs/ICON-CATALOG.md](docs/ICON-CATALOG.md).
 - License is now GPL-3.0-or-later (ADR 0022). The Go module path and public
   repository are `github.com/zdva/tako`. Third-party notices are in
   [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

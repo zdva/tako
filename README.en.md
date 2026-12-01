@@ -8,12 +8,14 @@
 
 Tako is a desktop SSH terminal for a fleet of servers. It keeps many machines on one screen (each cell is a *block*), keeps the scrollback and reconnects when a link drops, and restores the blocks and tabs you had open. The UI is [MyGo](https://github.com/egoist/mygo). The languages are English and 简体中文.
 
+![Tako](resources/icons/icon-256.png)
+
 The GitHub landing page is the [Chinese README](README.md). This file is the same guide in English. The documentation map is [docs/README.md](docs/README.md) (Chinese, with the language of each page marked).
 
 ## What it does
 
 - **Many machines on one screen.** A block holds tabs, and you can open a local terminal. Drag a divider to resize; it snaps to ½, ⅓ and ⅔.
-- **Synchronized input.** Keystrokes in one synced block go to the others. A block whose link is down is paused, and input typed during the outage is not replayed.
+- **Synchronized input.** Keystrokes in one synced block go to the others. A synced block has an indigo border. A block whose link is down is paused, and input typed during the outage is not replayed.
 - **Minimap.** See which blocks are synced, click or drag a box to select, and drag squares to reorder.
 - **SSH.** Password, public key (OpenSSH, PEM, PuTTY `.ppk`), SSH agent and keyboard-interactive authentication; jump-host chains; SOCKS5 and HTTP proxies.
 - **Host keys.** Tako keeps its own `known_hosts`. A changed key is refused, and both fingerprints are shown.
