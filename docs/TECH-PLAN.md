@@ -1,5 +1,7 @@
 # Tako（章鱼终端）技术方案与里程碑
 
+> 这是 2026-11 的技术方案和里程碑计划，留作开发档案。文中的周期、原型数据和「待确认」不是当前承诺。与后文冲突时，以文首「定稿后的用户决定」和 [adr/](adr/README.md) 里状态为 Accepted 的记录为准。MyGo 版本以 `go.mod` 为准（成文时写的是 v0.8.3）。使用说明见 [MANUAL.md](MANUAL.md)。
+
 > 流程第 4 步。依据：产品规格 Page、`DESIGN.md`（定稿）、技术验证原型 `/workspace/tako-spike`（约 3700 行 Go，含测试与实测数据）。
 > 只用 **MyGo**（v0.8.3，Go 1.27.3）。Go 代码规范：samber 的 `golang-*` 技能（尤其 project-layout、design-patterns、error-handling、concurrency、context、security、testing、lint）和 JetBrains 的 `use-modern-go`。
 > 带 **【待确认】** 的地方，是我替你做了默认决定、但需要你点头的事，汇总在 §14。
@@ -304,8 +306,8 @@ macOS 实际路径是 `~/Library/Application Support/Tako/`，Windows 是 `%AppD
     }
   ],
   "tags": [
-    { "name": "生产", "color": "#E39A12" },
-    { "name": "GPU 集群", "color": "#0FA3B1" }
+    { "name": "生产", "color": "#A36E16" },
+    { "name": "GPU 集群", "color": "#0C8F99" }
   ]
 }
 ```
@@ -435,7 +437,7 @@ Connected ──(Transport.Done)──▶ Reconnecting(attempt=1) ──成功�
 
 ## 10. 主题与设计 token
 
-- `internal/theme` 提供 `Tokens` 结构，**字段名与 `DESIGN.md` §2.1 的 CSS 变量一一对应**（`Bg`、`Sidebar`、`Surface`、`Surface2…4`、`Border`、`BorderStrong`、`Text`、`Text2`、`Text3`、`Accent`、`AccentSoft`、`AccentRing`、`Green`、`Amber`、`Red`、`Blue`、`Purple`、`Teal`、`TermBg`、`TermFg`、`TermDim`），以及定稿新增的 `SyncBorder`、`Glass2`、`Glass3`（定义在 `src/final.css` / `src/lib3.js`，M1 前需补进 `DESIGN.md` §2.1 的表），以及尺寸常量（侧栏 248、块头 38、块脚 32、状态栏 28、圆角 6/8/12/14/16、间距基数 4）。
+- `internal/theme` 提供 `Tokens` 结构，**字段名与 `DESIGN.md` §2.1 的 CSS 变量一一对应**（`Bg`、`Sidebar`、`Surface`、`Surface2…4`、`Border`、`BorderStrong`、`Text`、`Text2`、`Text3`、`Accent`、`AccentSoft`、`AccentRing`、`Green`、`Amber`、`Red`、`Blue`、`Purple`、`Teal`、`Disk`、`TermBg`、`TermFg`、`TermDim`），以及定稿新增的 `SyncBorder`、`Glass2`、`Glass3`（定义在 `src/final.css` / `src/lib3.js`，M1 前需补进 `DESIGN.md` §2.1 的表），以及尺寸常量（侧栏 248、块头 38、块脚 32、状态栏 28、圆角 6/8/12/14/16、间距基数 4）。
 - `Light` 与 `Dark` 两份值直接抄 `DESIGN.md` 的表；**一个测试**把 `theme` 里的值与 `DESIGN.md` 表格解析出的值逐项比对，防止设计和代码漂移。
 - 外观跟随系统（`platform` 读取并订阅变化），设置里可强制；切换时只换 token，不重建控件树。
 - 终端配色独立于应用主题（设置里选内置方案或导入 iTerm2 配色）；默认随应用明暗切换。
