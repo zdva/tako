@@ -161,8 +161,12 @@ func (m memSource) Glob(pattern string) ([]string, error) {
 
 func TestParse_IncludeLoopIsBounded(t *testing.T) {
 	t.Parallel()
-	src := memSource{"/c/loop": "Include /c/loop\nHost a\n HostName 1.1.1.1\n"}
-	hosts, warns, err := ParseFile("/c/loop", Options{Source: src})
+	// The path has to be absolute on this OS. "/c/loop" is absolute on
+	// Unix and relative on Windows, so the include never finds the file
+	// and never loops.
+	name := filepath.Join(t.TempDir(), "loop")
+	src := memSource{name: "Include " + name + "\nHost a\n HostName 1.1.1.1\n"}
+	hosts, warns, err := ParseFile(name, Options{Source: src})
 	if err != nil {
 		t.Fatal(err)
 	}

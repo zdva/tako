@@ -40,7 +40,7 @@
 | [DESIGN.md](DESIGN.md) | 中文 | 交互和视觉规范。界面测试会对照其中的令牌和快捷键表 |
 | [ICON-CATALOG.md](ICON-CATALOG.md) | English | 当前界面图标清单，以及替换 SVG 时的交接格式 |
 | [TECH-PLAN.md](TECH-PLAN.md) | 中文 | 2026-11 的技术方案和里程碑计划 |
-| [TESTING.md](TESTING.md) | English | 测试分层和还没覆盖的部分 |
+| [TESTING.md](TESTING.md) | English | 测试分层、真窗口自动化（macOS / Windows / Linux），以及还没覆盖的部分 |
 | [adr/](adr/README.md) | English | 架构决策记录 |
 | [history/](history/README.md) | 中文 | 里程碑说明和当时的验收记录 |
 

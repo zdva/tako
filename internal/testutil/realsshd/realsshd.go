@@ -246,6 +246,10 @@ func writeConfig(t testing.TB, in install, s *Server, opts Options) string {
 		lib := filepath.Join(in.root, "usr", "lib", "openssh")
 		fmt.Fprintf(&b, "SshdSessionPath %s\nSshdAuthPath %s\nSubsystem sftp %s\n",
 			filepath.Join(lib, "sshd-session"), filepath.Join(lib, "sshd-auth"), filepath.Join(lib, "sftp-server"))
+	} else {
+		// A custom config replaces the system one, which is where the sftp
+		// subsystem was declared. internal-sftp is built into sshd.
+		b.WriteString("Subsystem sftp internal-sftp\n")
 	}
 	if in.root != "" {
 		// The portable client tools need their libraries; sessions find them

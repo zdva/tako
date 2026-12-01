@@ -24,12 +24,12 @@ func (p *PTY) start(o Options) error {
 	}
 	slave, err := os.OpenFile(slaveName, os.O_RDWR|syscall.O_NOCTTY, 0)
 	if err != nil {
-		master.Close()
+		_ = master.Close()
 		return fmt.Errorf("pty: opening %s: %w", slaveName, err)
 	}
-	defer slave.Close() // the child has its own copies
+	defer func() { _ = slave.Close() }() // the child has its own copies
 	if err := setSize(master, o.Cols, o.Rows, o.Width, o.Height); err != nil {
-		master.Close()
+		_ = master.Close()
 		return err
 	}
 	cmd := &exec.Cmd{Path: o.Path, Args: o.Args, Dir: o.Dir, Env: o.Env, Stdin: slave, Stdout: slave, Stderr: slave}
@@ -38,7 +38,7 @@ func (p *PTY) start(o Options) error {
 	// process group in the foreground.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
 	if err := cmd.Start(); err != nil {
-		master.Close()
+		_ = master.Close()
 		return err
 	}
 	p.master, p.cmd = master, cmd
@@ -112,7 +112,7 @@ func (p *PTY) Pid() int { return p.cmd.Process.Pid }
 // the terminal, 0 when it can't tell.
 func (p *PTY) Foreground() int {
 	var pgrp int32
-	if ioctl(p.master, syscall.TIOCGPGRP, unsafe.Pointer(&pgrp)) != nil {
+	if ioctl(p.master, syscall.TIOCGPGRP, unsafe.Pointer(&pgrp)) != nil { //nolint:gosec // ioctl writes the foreground group into pgrp
 		return 0
 	}
 	return int(pgrp)
@@ -132,7 +132,7 @@ func (p *PTY) Kill() error {
 
 func setSize(f *os.File, cols, rows, width, height int) error {
 	ws := struct{ row, col, xpixel, ypixel uint16 }{clamp(rows), clamp(cols), clamp(width), clamp(height)}
-	return ioctl(f, syscall.TIOCSWINSZ, unsafe.Pointer(&ws))
+	return ioctl(f, syscall.TIOCSWINSZ, unsafe.Pointer(&ws)) //nolint:gosec // ioctl reads this window size while the call runs
 }
 
 func clamp(v int) uint16 { return uint16(max(0, min(v, 0xFFFF))) }
