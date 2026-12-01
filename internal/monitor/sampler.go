@@ -38,6 +38,9 @@ type SamplerOptions struct {
 	OnInfo   func(Info)
 	// OnFail is called once when sampling starts failing.
 	OnFail func(error)
+	// Paused starts without taking a sample. Setting it after StartSampler
+	// races the first sample.
+	Paused bool
 	// Now and Rand are test hooks.
 	Now  func() time.Time
 	Rand func() float64
@@ -79,7 +82,7 @@ func StartSampler(ctx context.Context, o SamplerOptions) *Sampler {
 		o.Rand = rand.Float64
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	s := &Sampler{opts: o, interval: o.Interval, wake: make(chan struct{}, 1), cancel: cancel}
+	s := &Sampler{opts: o, interval: o.Interval, paused: o.Paused, wake: make(chan struct{}, 1), cancel: cancel}
 	s.wg.Go(func() { s.run(ctx) })
 	return s
 }

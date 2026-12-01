@@ -394,6 +394,18 @@ func TestDirect_ProgressFollowsTheGrowingPartFile(t *testing.T) {
 	}
 }
 
+func TestDirect_LocalWindowsSourceUsesTheFileName(t *testing.T) {
+	for _, remote := range []bool{false, true} {
+		if got := baseName(`C:\src\f.bin`, remote); got != "f.bin" {
+			t.Fatalf("baseName(remote=%v) = %q, want f.bin", remote, got)
+		}
+	}
+	joined := filepath.Join(`C:\dst`, baseName(`C:\src\f.bin`, true))
+	if strings.Contains(joined, `src`) {
+		t.Fatalf("destination %q still contains the source directory", joined)
+	}
+}
+
 func TestDirectCommand_QuotesAndIPv6(t *testing.T) {
 	src := model.Host{Addr: "fe80::1", User: "me", Port: 2222}
 	got := directCommand(src, "/a b/it's", "/dst/x", "/h/kh", false, false)

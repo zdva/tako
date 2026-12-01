@@ -351,17 +351,15 @@ func (c *countReader) Read(p []byte) (int, error) {
 	return n, err //nolint:wrapcheck // io.Reader contract
 }
 
-// baseName is the last element of a path written in either style.
+// baseName is the last element of a path. Remote paths use "/", and a
+// Windows path uses "\"; a name is taken from whichever separator is
+// present, so a drive path is not pasted onto a destination.
 func baseName(p string, remote bool) string {
 	p = strings.TrimRight(p, "/")
 	if !remote {
 		p = strings.TrimRight(p, `\`)
-		if i := strings.LastIndexAny(p, `/\`); i >= 0 {
-			return p[i+1:]
-		}
-		return p
 	}
-	if i := strings.LastIndexByte(p, '/'); i >= 0 {
+	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
 		return p[i+1:]
 	}
 	return p

@@ -16,13 +16,13 @@ func openMaster() (*os.File, string, error) {
 		return nil, "", fmt.Errorf("pty: %w", err)
 	}
 	var unlock int32
-	if err := ioctl(master, syscall.TIOCSPTLCK, unsafe.Pointer(&unlock)); err != nil {
-		master.Close()
+	if err := ioctl(master, syscall.TIOCSPTLCK, unsafe.Pointer(&unlock)); err != nil { //nolint:gosec // ioctl reads this int while the call runs
+		_ = master.Close()
 		return nil, "", fmt.Errorf("pty: unlocking: %w", err)
 	}
 	var n uint32
-	if err := ioctl(master, syscall.TIOCGPTN, unsafe.Pointer(&n)); err != nil {
-		master.Close()
+	if err := ioctl(master, syscall.TIOCGPTN, unsafe.Pointer(&n)); err != nil { //nolint:gosec // ioctl reads this int while the call runs
+		_ = master.Close()
 		return nil, "", fmt.Errorf("pty: %w", err)
 	}
 	return master, "/dev/pts/" + strconv.Itoa(int(n)), nil
