@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -147,10 +149,27 @@ func (t *Tab) Title() string {
 // Dir returns the tab's current directory when the shell reports it (OSC 7),
 // else where it started.
 func (t *Tab) Dir() string {
-	if d := t.Term.Dir(); d != "" {
-		return d
+	d := t.startDir
+	if t.Term != nil {
+		if reported := t.Term.Dir(); reported != "" {
+			d = reported
+		}
 	}
-	return t.startDir
+	return nativeReportedDir(d)
+}
+
+// nativeReportedDir turns an OSC 7 path into the local form. MyGo returns
+// the URL path, so a Windows shell's file://host/C:/Users/me arrives as
+// "/C:/Users/me".
+func nativeReportedDir(p string) string {
+	if runtime.GOOS != "windows" || len(p) < 3 || p[0] != '/' || p[2] != ':' {
+		return p
+	}
+	letter := p[1]
+	if (letter < 'A' || letter > 'Z') && (letter < 'a' || letter > 'z') {
+		return p
+	}
+	return filepath.FromSlash(p[1:])
 }
 
 // write sends bytes to the tab's shell as input; it is the bus destination.
@@ -441,22 +460,8 @@ func (m *Model) addTab(b *Block, dir, cmd string) error {
 		OnTitle: func(string) { m.deps.Post(func() { m.changed(false) }) },
 	}
 	if b.Kind == KindLocal {
-		// Tako runs the shell itself, rather than MyGo's terminal, so that
-		// what is typed passes through SyncConn as on SSH tabs.
-		conn, err := localpty.Start(localpty.Options{Dir: dir})
-		if err != nil {
-			return fmt.Errorf("starting a local shell: %w", err)
-		}
-		tab.local = conn
-		opts.Conn = &inputbus.SyncConn{Raw: conn, Bus: m.deps.Bus, ID: b.ID}
-		opts.NoExitMessage = true // the tab closes with its shell
-		opts.OnClear = func(terminal.Clear) bool {
-			// As MyGo's terminal does for its own programs: clear, then
-			// tell a Windows console so.
-			if tab.Term != nil && tab.Term.ClearScreen() {
-				conn.ClearScreen()
-			}
-			return true
+		if err := m.useLocalShell(b, tab, &opts, dir); err != nil {
+			return err
 		}
 	} else {
 		pane, err := b.sess.OpenPaneAt(initialSize, dir, cmd)
@@ -490,6 +495,27 @@ func (m *Model) addTab(b *Block, dir, cmd string) error {
 	tab.Term = term
 	b.Tabs = append(b.Tabs, tab)
 	m.setActive(b, len(b.Tabs)-1)
+	return nil
+}
+
+// useLocalShell starts the block's shell in a pseudo-terminal Tako owns, so
+// typed input passes through SyncConn the way an SSH tab's does.
+func (m *Model) useLocalShell(b *Block, tab *Tab, opts *terminal.Options, dir string) error {
+	conn, err := localpty.Start(localpty.Options{Dir: dir})
+	if err != nil {
+		return fmt.Errorf("starting a local shell: %w", err)
+	}
+	tab.local = conn
+	opts.Conn = &inputbus.SyncConn{Raw: conn, Bus: m.deps.Bus, ID: b.ID}
+	opts.NoExitMessage = true // the tab closes with its shell
+	opts.OnClear = func(terminal.Clear) bool {
+		// As MyGo's terminal does for its own programs: clear, then tell a
+		// Windows console so.
+		if tab.Term != nil && tab.Term.ClearScreen() {
+			conn.ClearScreen()
+		}
+		return true
+	}
 	return nil
 }
 

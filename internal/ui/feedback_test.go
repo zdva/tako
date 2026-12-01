@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,9 +13,10 @@ import (
 	tui "github.com/zdva/tako/internal/ui"
 )
 
-// closeTabButtons returns the tabs on screen, left to right. Each tab's ×
-// button is folded into the tab for assistive technology, so the tests click
-// it at its place: the right end of the tab (padding 4, button 16).
+// closeTabButtons returns the terminal tabs on screen, left to right. Each
+// tab's × is folded into the tab, so tests click the right end (padding 4,
+// button 16). The accessible name is the shell's title once it sets one, so
+// the fallback "shell N" is not a stable name.
 func (h *harness) closeTabButtons() []ui.AccessInfo {
 	h.t.Helper()
 	h.tt.Frame()
@@ -24,7 +24,7 @@ func (h *harness) closeTabButtons() []ui.AccessInfo {
 	h.tt.Frame()
 	var out []ui.AccessInfo
 	for _, info := range h.tt.AccessAll() {
-		if info.Role == ui.RoleTab && strings.HasPrefix(info.Name, "shell ") {
+		if info.Role == ui.RoleTab {
 			out = append(out, info)
 		}
 	}

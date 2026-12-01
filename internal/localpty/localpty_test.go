@@ -124,7 +124,7 @@ func TestConn_RunsInDirWithTheTerminalsEnvironmentAndSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if err := c.ResizePixels(100, 30, 8, 16); err != nil { // starts it
 		t.Fatal(err)
 	}
@@ -135,13 +135,13 @@ func TestConn_RunsInDirWithTheTerminalsEnvironmentAndSize(t *testing.T) {
 	}
 	o.ended(t)
 	got := o.String()
-	real, _ := os.Readlink(dir)
+	resolved, _ := os.Readlink(dir)
 	for _, want := range []string{"env:xterm-256color:truecolor:yes", "30 100", "40 120"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}
 	}
-	if !strings.Contains(got, dir) && (real == "" || !strings.Contains(got, real)) {
+	if !strings.Contains(got, dir) && (resolved == "" || !strings.Contains(got, resolved)) {
 		t.Errorf("not run in %s: %q", dir, got)
 	}
 }
@@ -151,7 +151,7 @@ func TestConn_StartsAt80x24WithoutASize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	o := read(c)
 	o.ended(t)
 	if !strings.Contains(o.String(), "24 80") {
@@ -166,7 +166,7 @@ func TestConn_TypingReachesTheShellOnceWithUTF8(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	o := read(c)
 	_ = c.ResizePixels(80, 24, 8, 16)
 	// Typing before the prompt is ready is echoed by the kernel and then
@@ -185,13 +185,32 @@ func TestConn_TypingReachesTheShellOnceWithUTF8(t *testing.T) {
 		t.Errorf("ran %d times: %q", n, got)
 	}
 	after := strings.TrimPrefix(got, before)
-	if n := strings.Count(after, "echo 中文-$((40+2))"); n != 1 {
+	// macOS bash redraws a multibyte character (CSI K, then a carriage
+	// return) so the typed line is not one contiguous string. The token
+	// is still echoed once; a second run would echo it again.
+	if n := strings.Count(after, "$((40+2))"); n != 1 {
 		t.Errorf("the typed line echoed %d times after the prompt: %q", n, got)
 	}
 	if _, err := c.Write([]byte("exit\r")); err != nil {
 		t.Fatal(err)
 	}
 	o.ended(t)
+}
+
+func TestCommandEcho_RedrawIsOneRun(t *testing.T) {
+	// Recorded from bash on a macOS runner: the shell clears and rewrites
+	// the line while showing 中文, then runs the command once.
+	redraw := "echo 中 \x1b[K文\r文-$((40+2))\r\n中文-42\r\n"
+	if n := strings.Count(redraw, "$((40+2))"); n != 1 {
+		t.Fatalf("a redraw counted as %d echoes", n)
+	}
+	if n := strings.Count(redraw, "中文-42"); n != 1 {
+		t.Fatalf("a redraw ran %d times", n)
+	}
+	twice := redraw + "echo 中文-$((40+2))\r\n中文-42\r\n"
+	if n := strings.Count(twice, "$((40+2))"); n != 2 {
+		t.Fatalf("a second run counted as %d echoes", n)
+	}
 }
 
 func TestPromptReady_SeesThePromptAfterBashStartup(t *testing.T) {

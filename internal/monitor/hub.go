@@ -140,16 +140,19 @@ func (h *Hub) measure(ctx context.Context, w *watched, t Target) {
 	h.mu.Unlock()
 	s := StartSampler(ctx, SamplerOptions{
 		Collector: ForOS(os), Exec: t.Exec, Ping: t.Ping, Interval: interval, Jitter: h.opts.Jitter,
+		Paused:   paused,
 		OnSample: func(p Sample) { w.series.Add(p); h.notify(t.Host, w, false) },
 		OnInfo:   func(i Info) { w.series.SetInfo(i); h.notify(t.Host, w, false) }, // only the monitor page shows it
 		OnFail:   func(err error) { w.series.Fail(err); h.notify(t.Host, w, true) },
 	})
 	h.mu.Lock()
 	w.sampler = s
-	h.mu.Unlock()
-	if paused {
+	// SetPaused may have flipped while the probe ran, before this sampler
+	// was published.
+	if h.paused {
 		s.Pause()
 	}
+	h.mu.Unlock()
 	<-ctx.Done()
 	s.Close()
 }

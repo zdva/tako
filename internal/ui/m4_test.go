@@ -3,6 +3,7 @@ package ui_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -246,8 +247,14 @@ func TestSettings_ExportHasNoSecretsAndImportsOnAnotherComputer(t *testing.T) {
 			t.Errorf("the export contains %q", bad)
 		}
 	}
-	if st, err := os.Stat(out); err != nil || st.Mode().Perm() != 0o600 {
-		t.Errorf("export mode %v %v", st, err)
+	st, err := os.Stat(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Windows cannot represent unix 0600: Chmod only toggles the read-only
+	// bit, so the mode check matches store_test.go and stays on every other OS.
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Errorf("export mode %v", st.Mode().Perm())
 	}
 	// Another computer: a fresh harness with its own data and secret store.
 	other := newHarness(t, harnessOpts{})

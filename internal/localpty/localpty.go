@@ -140,7 +140,7 @@ func (c *Conn) Read(b []byte) (int, error) {
 	c.mu.Unlock()
 	if p == nil {
 		c.endRead()
-		if startErr != nil && startErr != io.EOF {
+		if startErr != nil && !errors.Is(startErr, io.EOF) {
 			// Shown in red where the shell would be, as MyGo's terminal does.
 			c.pending = []byte("\x1b[31m" + startErr.Error() + "\x1b[0m")
 			n := copy(b, c.pending)

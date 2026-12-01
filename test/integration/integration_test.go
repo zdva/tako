@@ -137,6 +137,47 @@ func shellRun(t *testing.T, sh transport.Shell, command string) string {
 	return strings.ReplaceAll(strings.TrimSpace(s[i+len(begin):j]), "\r", "")
 }
 
+// waitShell reads until needle shows. Read blocks, so the deadline is
+// enforced from another goroutine.
+func waitShell(t *testing.T, sh transport.Shell, needle string, d time.Duration) {
+	t.Helper()
+	var (
+		mu  sync.Mutex
+		buf strings.Builder
+	)
+	chunk := make([]byte, 4096)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		deadline := time.Now().Add(d)
+		for time.Now().Before(deadline) {
+			n, err := sh.Read(chunk)
+			if n > 0 {
+				mu.Lock()
+				buf.Write(chunk[:n])
+				got := buf.String()
+				mu.Unlock()
+				if strings.Contains(got, needle) {
+					return
+				}
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(d + time.Second):
+	}
+	mu.Lock()
+	got := buf.String()
+	mu.Unlock()
+	if !strings.Contains(got, needle) {
+		t.Fatalf("timed out waiting for %q, output so far: %q", needle, got)
+	}
+}
+
 // ppkAuthorizedKey converts a PuTTY key file's public part to an ssh key.
 func ppkPublicKey(t *testing.T, path string) gossh.PublicKey {
 	t.Helper()
@@ -316,10 +357,13 @@ func TestInteractiveProgramsWork(t *testing.T) {
 		t.Log("top is not installed here")
 	}
 	if vim, err := exec.LookPath("vim"); err == nil {
-		// Full-screen mode: start vim, quit it, and see the shell responds.
-		_, _ = sh.Write([]byte(vim + " -u NONE -N\n"))
-		time.Sleep(500 * time.Millisecond)
+		// Full-screen mode: start vim, wait until it is up, quit, wait until
+		// the alternate screen is gone, then see the shell respond. Sending
+		// the next command while vim is still starting drops it.
+		_, _ = sh.Write([]byte(vim + " -u NONE -N\r"))
+		waitShell(t, sh, "VIM", 15*time.Second)
 		_, _ = sh.Write([]byte(":q\r"))
+		waitShell(t, sh, "\x1b[?1049l", 15*time.Second)
 		if out := shellRun(t, sh, "echo back-from-vim"); !strings.Contains(out, "back-from-vim") {
 			t.Errorf("shell did not come back after vim: %q", out)
 		}

@@ -664,6 +664,19 @@ func TestDirectJobs(t *testing.T) {
 	}
 }
 
+func TestIsNotExist(t *testing.T) {
+	_, err := os.Stat(filepath.Join(t.TempDir(), "missing"))
+	if !isNotExist(fmt.Errorf("stat: %w", err)) {
+		t.Fatalf("a missing path was not missing: %v", err)
+	}
+	if !isNotExist(errors.New("sftp: file does not exist")) {
+		t.Fatal("an sftp miss was not missing")
+	}
+	if isNotExist(nil) || isNotExist(errors.New("permission denied")) {
+		t.Fatal("a present or denied file counted as missing")
+	}
+}
+
 func TestHelpers(t *testing.T) {
 	if got := ShellQuote("it's here"); got != `'it'\''s here'` {
 		t.Errorf("quote %s", got)

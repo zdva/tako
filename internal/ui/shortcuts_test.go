@@ -19,7 +19,10 @@ func designShortcuts(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, ok := strings.Cut(string(data), "### 4.6")
+	// A Windows checkout keeps CR. `$` does not match before `\r`, so the
+	// table would look empty.
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
+	_, section, ok := strings.Cut(text, "### 4.6")
 	if !ok {
 		t.Fatal("DESIGN.md has no §4.6")
 	}

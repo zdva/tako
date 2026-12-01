@@ -135,6 +135,21 @@ func TestSampler_PauseStopsAndResumeContinues(t *testing.T) {
 	eventually(t, "samples after resume", func() bool { n, _, _ := c.snapshot(); return len(n) > len(n2)+1 })
 }
 
+func TestSampler_StartsPausedTakesNothing(t *testing.T) {
+	h := &fakeHost{out: fixtureBytes("linux-1.txt")}
+	var c collected
+	o := c.opts(h)
+	o.Paused = true
+	s := monitor.StartSampler(t.Context(), o)
+	defer s.Close()
+	time.Sleep(80 * time.Millisecond)
+	if n, infos, _ := c.snapshot(); len(n) != 0 || infos != 0 {
+		t.Fatalf("a sampler that started paused took %d samples and %d info reads", len(n), infos)
+	}
+	s.Resume()
+	eventually(t, "samples after resume", func() bool { n, _, _ := c.snapshot(); return len(n) >= 1 })
+}
+
 func TestSampler_JitterSpreadsTheInterval(t *testing.T) {
 	h := &fakeHost{out: fixtureBytes("linux-1.txt")}
 	var c collected

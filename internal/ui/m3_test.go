@@ -408,7 +408,13 @@ func TestTransfer_QueueShowsRunningPausedAndDone(t *testing.T) {
 func (h *harness) report(name, dir string) {
 	h.t.Helper()
 	b := blockByName(h, name)
-	u := (&url.URL{Scheme: "file", Host: "localhost", Path: dir}).String()
+	// MyGo keeps the URL path. A Windows directory needs a leading slash
+	// (file://host/C:/...) or the path is not a drive.
+	p := filepath.ToSlash(dir)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	u := (&url.URL{Scheme: "file", Host: "localhost", Path: p}).String()
 	if _, err := b.Write([]byte("\x1b]7;" + u + "\x07")); err != nil {
 		h.t.Fatal(err)
 	}
