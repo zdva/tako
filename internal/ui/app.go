@@ -78,8 +78,11 @@ type Deps struct {
 	// Version is shown in the settings sheet.
 	Version string
 
-	// Monitor measures the hosts that have a block; nil turns monitoring off.
+	// Monitor measures the machines that have a block; nil turns monitoring off.
 	Monitor *monitor.Hub
+	// LocalExec runs monitoring commands on this computer. Nil uses
+	// [monitor.LocalExec]. Tests pass a fixture.
+	LocalExec monitor.Exec
 	// Transfers runs file transfers and Files lists directories for the
 	// transfer sheet; SetDirect switches direct mode on or off.
 	Transfers *transfer.Queue

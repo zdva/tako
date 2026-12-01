@@ -1,6 +1,8 @@
 package ui_test
 
 import (
+	"context"
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/zdva/tako/internal/app"
 	"github.com/zdva/tako/internal/model"
+	"github.com/zdva/tako/internal/monitor"
 	"github.com/zdva/tako/internal/store"
 	"github.com/zdva/tako/internal/testutil/memssh"
 	"github.com/zdva/tako/internal/transfer"
@@ -38,6 +41,7 @@ type harness struct {
 
 	resizeDelay time.Duration
 	files       transfer.Provider
+	localExec   func(string) (string, int)
 }
 
 type harnessOpts struct {
@@ -50,6 +54,9 @@ type harnessOpts struct {
 	exec func(cmd string) (string, int)
 	// files replaces the SSH file endpoints of the transfer sheet.
 	files transfer.Provider
+	// localExec answers monitoring commands for a local terminal.
+	// Nil runs them on this computer.
+	localExec func(cmd string) (string, int)
 }
 
 func newHarness(t *testing.T, o harnessOpts) *harness {
@@ -70,7 +77,7 @@ func newHarness(t *testing.T, o harnessOpts) *harness {
 	if locale == "" {
 		locale = "en_US.UTF-8"
 	}
-	h := &harness{t: t, srv: srv, dirs: dirs, resizeDelay: o.resizeDelay, files: o.files}
+	h := &harness{t: t, srv: srv, dirs: dirs, resizeDelay: o.resizeDelay, files: o.files, localExec: o.localExec}
 	h.start(locale, o.sshConfig)
 	t.Cleanup(h.stop)
 	return h
@@ -83,6 +90,7 @@ func (h *harness) start(locale, sshConfig string) {
 		SSHConfig: sshConfig, Home: h.t.TempDir(),
 		SaveDelay: 20 * time.Millisecond, Backoff: []time.Duration{100 * time.Millisecond},
 		ResizeDelay: h.resizeDelay, Files: h.files,
+		LocalExec: commandExec(h.localExec),
 	})
 	if err != nil {
 		h.t.Fatal(err)
@@ -199,6 +207,21 @@ func (h *harness) typeInto(label, text string) {
 	h.tt.Frame()
 	h.tt.Type(text)
 	h.tt.Frame()
+}
+
+// commandExec adapts a fixture to the monitoring exec. A nil fixture means
+// the app measures this computer.
+func commandExec(fn func(string) (string, int)) monitor.Exec {
+	if fn == nil {
+		return nil
+	}
+	return func(_ context.Context, cmd string) ([]byte, error) {
+		out, code := fn(cmd)
+		if code != 0 {
+			return []byte(out), fmt.Errorf("exited with status %d", code)
+		}
+		return []byte(out), nil
+	}
 }
 
 // press sends the shortcut of name as this operating system binds it.

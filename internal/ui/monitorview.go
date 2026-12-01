@@ -19,7 +19,11 @@ func (a *App) monitorPage(c *ui.Context) {
 	id := a.mon.host
 	name := string(id)
 	var os model.OSKind
-	if h, ok := a.d.Library.Get(id); ok {
+	local := id == monitor.LocalID
+	if local {
+		name = a.T(kXferLocal)
+		os = monitor.LocalOS()
+	} else if h, ok := a.d.Library.Get(id); ok {
 		name, os = h.Name, h.OS
 	}
 	var series *monitor.Series
@@ -27,7 +31,7 @@ func (a *App) monitorPage(c *ui.Context) {
 		series = a.d.Monitor.Series(id)
 	}
 	ui.Column(c).Key("monitor").Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(a.tk.Bg).Children(func() {
-		a.monitorHeader(c, name, os, series)
+		a.monitorHeader(c, name, os, series, local)
 		ui.Scroll(c).Key("monitor-scroll").Grow(1).MinHeight(0).Padding(0, 16).Children(func() {
 			ui.Column(c).Gap(12).Padding(2, 0, 14).Children(func() {
 				a.monitorBody(c, series, os)
@@ -37,13 +41,13 @@ func (a *App) monitorPage(c *ui.Context) {
 	})
 }
 
-func (a *App) monitorHeader(c *ui.Context, name string, os model.OSKind, s *monitor.Series) {
+func (a *App) monitorHeader(c *ui.Context, name string, os model.OSKind, s *monitor.Series, local bool) {
 	ui.Row(c).Key("mon-head").Height(56).Padding(0, 16).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
 		back := ui.Button(c, "‹  "+a.T(kMonBack)).Label(a.T(kMonBack)).Height(30).Padding(0, 12)
 		if back.Clicked() {
 			a.closeMonitor()
 		}
-		a.osTile(c, os, false, 30)
+		a.osTile(c, os, local, 30)
 		ui.Column(c).Gap(1).Grow(1).MinWidth(0).Children(func() {
 			ui.Text(c, name).Bold().FontSize(15).NoWrap()
 			if s != nil {

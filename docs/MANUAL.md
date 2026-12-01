@@ -29,8 +29,9 @@ block that lost its connection is paused and rejoins when it is back.
 
 ## Monitoring and files
 
-Each SSH block's footer shows CPU, memory and disk (and GPU where `nvidia-smi` /
-`rocm-smi` exist); click it for the monitor page. Nothing is installed on the
+Each block's footer shows CPU, memory and disk (and GPU where `nvidia-smi` /
+`rocm-smi` exist); click it for the monitor page. A local terminal shows this
+computer, and an SSH block shows that server. Nothing is installed on the
 server. *Transfer files…* (`Ctrl+Shift+Alt+T`) copies between this computer and
 servers, or between two servers, with a queue, resume and verification.
 

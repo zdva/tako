@@ -65,6 +65,9 @@ type Options struct {
 	// Files overrides the file endpoints of the transfer sheet and queue
 	// (tests); nil reaches hosts over SSH.
 	Files transfer.Provider
+	// LocalExec runs monitoring commands for a local terminal. Nil measures
+	// this computer. Tests pass a fixture.
+	LocalExec monitor.Exec
 	// PickSave is the native "save as" chooser.
 	PickSave func(title, name string) (string, error)
 	// Crashes tells about the crash report of the previous run; nil for none.
@@ -211,7 +214,7 @@ func New(parent context.Context, o Options) (*App, error) {
 	}
 	a.Transfers = transfer.New(topts)
 	a.UI = tui.New(tui.Deps{
-		Monitor: a.Monitor, Transfers: a.Transfers, Files: files,
+		Monitor: a.Monitor, LocalExec: o.LocalExec, Transfers: a.Transfers, Files: files,
 		SetDirect: a.setDirect,
 		Model:     a.Model, Library: a.Library, Secrets: a.Secrets, Connector: connector,
 		Prompts: a.Prompts, Settings: a.Settings, Locale: o.Locale, Wake: a.doWake,

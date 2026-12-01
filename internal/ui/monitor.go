@@ -27,9 +27,10 @@ type monitorUI struct {
 	interval int
 }
 
-// syncMonitors makes the hub watch exactly the hosts that have a block, over
-// the session of one of their blocks, and applies the settings. It runs every
-// frame and only does map lookups when nothing changed.
+// syncMonitors makes the hub watch exactly the machines that have a block:
+// an SSH host over one of its blocks' sessions, and this computer when a
+// local terminal is open. Several blocks of one machine share one series.
+// It runs every frame and only does map lookups when nothing changed.
 func (a *App) syncMonitors() {
 	hub := a.d.Monitor
 	if hub == nil {
@@ -50,19 +51,20 @@ func (a *App) syncMonitors() {
 	}
 	alive := map[model.ID]bool{}
 	for _, b := range a.d.Model.Blocks() {
-		if b.Kind != workspace.KindSSH {
+		id := machineID(b)
+		if id == "" {
 			continue
 		}
-		alive[b.HostID] = true
-		if cur := m.blocks[b.HostID]; cur != nil && a.d.Model.IndexOf(cur) >= 0 && hub.Watching(b.HostID) {
+		alive[id] = true
+		if cur := m.blocks[id]; cur != nil && a.d.Model.IndexOf(cur) >= 0 && hub.Watching(id) {
 			continue
 		}
-		sess := b.Session()
-		if sess == nil {
+		target, ok := a.monitorTarget(b)
+		if !ok {
 			continue
 		}
-		m.blocks[b.HostID] = b
-		hub.Watch(monitor.Target{Host: b.HostID, OS: b.OS, Exec: sess.Exec, Ping: sess.Ping})
+		m.blocks[id] = b
+		hub.Watch(target)
 	}
 	for id := range m.blocks {
 		if !alive[id] {
@@ -73,6 +75,45 @@ func (a *App) syncMonitors() {
 			}
 		}
 	}
+}
+
+// machineID is the hub key for a block: the SSH host, or this computer.
+func machineID(b *workspace.Block) model.ID {
+	if b == nil {
+		return ""
+	}
+	switch b.Kind {
+	case workspace.KindLocal:
+		return monitor.LocalID
+	case workspace.KindSSH:
+		return b.HostID
+	default:
+		return ""
+	}
+}
+
+// monitorTarget is how the hub measures b. An SSH block whose session is not
+// up yet reports false; the caller keeps the host alive and tries next frame.
+func (a *App) monitorTarget(b *workspace.Block) (monitor.Target, bool) {
+	switch b.Kind {
+	case workspace.KindSSH:
+		sess := b.Session()
+		if sess == nil {
+			return monitor.Target{}, false
+		}
+		return monitor.Target{Host: b.HostID, OS: b.OS, Exec: sess.Exec, Ping: sess.Ping}, true
+	case workspace.KindLocal:
+		return monitor.Target{Host: monitor.LocalID, OS: monitor.LocalOS(), Exec: a.localExec()}, true
+	default:
+		return monitor.Target{}, false
+	}
+}
+
+func (a *App) localExec() monitor.Exec {
+	if a.d.LocalExec != nil {
+		return a.d.LocalExec
+	}
+	return monitor.LocalExec
 }
 
 // openMonitor shows a host's monitor page.
@@ -107,14 +148,15 @@ func (a *App) level(p float64) ui.Color {
 // the machine has them, GPUs, each as a small bar with its percentage. Clicking
 // it opens the monitor page.
 func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
+	id := machineID(b)
 	row := ui.Row(c).Key("foot").Height(blockFoot).Padding(0, 12).Gap(14).Background(a.tk.Surface2).Shrink(0)
 	row.AlignItems(ui.Center)
-	if b.Kind == workspace.KindSSH {
+	if id != "" {
 		row.Cursor(ui.CursorPointer).Focusable().Role(ui.RoleButton).Label(a.T(kMonOpen, b.Name))
 	}
 	var s *monitor.Series
-	if a.d.Monitor != nil && b.Kind == workspace.KindSSH {
-		s = a.d.Monitor.Series(b.HostID)
+	if a.d.Monitor != nil && id != "" {
+		s = a.d.Monitor.Series(id)
 	}
 	var p monitor.Sample
 	have := false
@@ -142,8 +184,8 @@ func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
 			a.caption(c, fmt.Sprintf("%d ms", max(int(p.Latency.Round(time.Millisecond)/time.Millisecond), 1))).NoWrap().Shrink(0)
 		}
 	})
-	if b.Kind == workspace.KindSSH && row.Clicked() {
-		a.openMonitor(b.HostID)
+	if id != "" && row.Clicked() {
+		a.openMonitor(id)
 	}
 }
 
@@ -170,15 +212,17 @@ func (a *App) overlayOpen() bool {
 	return a.palette.open || a.settings.open || a.sheet.open || a.xfer.open
 }
 
-// toggleMonitor opens the focused SSH block's monitor, or closes the page.
+// toggleMonitor opens the focused block's monitor, or closes the page.
+// A local block shows this computer.
 func (a *App) toggleMonitor(b *workspace.Block) {
 	if a.mon.host != "" {
 		a.closeMonitor()
 		return
 	}
-	if b == nil || b.Kind != workspace.KindSSH {
+	id := machineID(b)
+	if id == "" {
 		a.toast(a.T(kMonNoHost))
 		return
 	}
-	a.openMonitor(b.HostID)
+	a.openMonitor(id)
 }
