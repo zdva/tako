@@ -29,8 +29,10 @@ block that lost its connection is paused and rejoins when it is back.
 
 ## Monitoring and files
 
-Each block's footer shows CPU, memory and disk (and GPU where `nvidia-smi` /
-`rocm-smi` exist). Click the resource readings for the monitor page; the path
+Each block's footer shows CPU, memory and disk, and GPU when the machine
+reports one (`nvidia-smi` or `rocm-smi` on Linux; on a Mac, `ioreg` for the
+built-in GPU and `nvidia-smi` when it returns cards). Click the resource
+readings for the monitor page; the path
 at the other end of the footer opens the file manager at that shell's
 directory. A local terminal shows this computer, and an SSH block shows that
 server. Nothing is installed on the server. *Files* (`Ctrl+Shift+Alt+E`) opens

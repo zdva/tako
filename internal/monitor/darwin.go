@@ -6,12 +6,15 @@ import (
 	"time"
 )
 
-// Darwin measures macOS with top, vm_stat, iostat and netstat.
+// Darwin measures macOS with top, vm_stat, iostat, netstat and ioreg.
 type Darwin struct{}
 
 // darwinScript: top takes two readings a second apart, because its first CPU
 // line is an average since an unspecified moment; the second is the accurate
 // one. top sleeps in between, so the machine does no work meanwhile.
+// ioreg reads the built-in GPU as a normal user (it does not prompt).
+// nvidia-smi covers an eGPU when that binary is installed; a missing tool
+// leaves its section empty instead of failing the sample.
 const darwinScript = `export LC_ALL=C; ` +
 	`echo "##TOP"; top -l 2 -n 0 -s 1 | grep -E "^(Load Avg|CPU usage)"; ` +
 	`echo "##MEMSIZE"; sysctl -n hw.memsize; ` +
@@ -19,8 +22,21 @@ const darwinScript = `export LC_ALL=C; ` +
 	`echo "##IO"; iostat -Id; ` +
 	`echo "##NET"; netstat -ib; ` +
 	`echo "##DF"; df -P -k 2>/dev/null; ` +
+	`echo "##IOREG"; ` + ioregCmd + `; ` +
 	`if command -v nvidia-smi >/dev/null 2>&1; then echo "##NVIDIA"; ` +
 	`nvidia-smi --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw --format=csv,noheader,nounits 2>/dev/null; fi`
+
+// ioregCmd asks the I/O Registry for accelerator performance statistics.
+// ioreg lives in /usr/sbin, which a non-login SSH command may not have on PATH.
+// The grep keeps the lines the parser reads and drops IOReportLegend: that
+// property is one enormous line and only repeats counter names.
+//
+// Backslashes in the pattern are for the shell and for grep -E. Inside the
+// double quotes, \" becomes a quote and \( \) stay escaped so the parentheses
+// in "GPU Activity(%)" and "Temperature(C)" are literal. A space before *
+// means "optional spaces" around "=" so both the inline dictionary
+// ("key"=1) and the expanded form ("key" = 1) match.
+const ioregCmd = `/usr/sbin/ioreg -r -d 1 -w 0 -c IOAccelerator 2>/dev/null | /usr/bin/grep -E "^[+][-]o |\"IOClass\" *= |\"model\" *= |\"PerformanceStatistics\" *= |\"VRAM,totalMB\" *= |\"Device Utilization %\" *= |\"GPU Activity\(%\)\" *= |\"In use system memory\" *= |\"vramUsedBytes\" *= |\"inUseVidMemoryBytes\" *= |\"Temperature\(C\)\" *=" | /usr/bin/grep -v IOReportLegend`
 
 const darwinInfoScript = `export LC_ALL=C; ` +
 	`echo "##OS"; sw_vers -productName; sw_vers -productVersion; ` +
@@ -72,7 +88,7 @@ func (Darwin) Parse(out []byte, prev Raw, at time.Time) (Sample, Raw, error) {
 	rx, tx := parseNetstat(sec["NET"])
 	raw.net[0], raw.net[1] = rx, tx
 	s.Disks = parseDFWith(sec["DF"], true)
-	s.GPUs = parseNvidia(sec["NVIDIA"])
+	s.GPUs = darwinGPUs(sec["IOREG"], sec["NVIDIA"])
 
 	if prev.valid {
 		if dt := time.Duration(raw.at - prev.at).Seconds(); dt > 0 {

@@ -231,7 +231,7 @@ func ForOS(os model.OSKind, probes Probes) Collector // linux / darwin / windows
 ```
 
 - **Linux**：一条命令读 `/proc/stat`、`/proc/meminfo`、`/proc/diskstats`、`/proc/net/dev`、`/proc/loadavg` 和 `df -P`；CPU 与 IO、网络都靠**两次采样相减**，所以 `Parse` 接收上一次的原始计数；GPU 用 `nvidia-smi --query-gpu=… --format=csv,noheader,nounits`，失败再试 `rocm-smi --json`，都没有就不显示 GPU。
-- **macOS**：`top -l 1 -n 0`、`vm_stat`、`iostat -d -c 2`、`df -P`、`netstat -ib`。
+- **macOS**：`top -l 2 -n 0`、`vm_stat`、`iostat`、`df -P`、`netstat -ib`。内置 GPU 读 `ioreg` 的 `IOAccelerator` / `PerformanceStatistics`（不需要管理员密码，因此没有温度和功耗）。有 `nvidia-smi` 且它列出了卡时仍用它，排在内置 GPU 之后。
 - **Windows**：一条 PowerShell（`-NoProfile -NonInteractive -OutputFormat Text`）输出 JSON：`Get-CimInstance Win32_Processor/OperatingSystem/LogicalDisk`、`Get-Counter` 的网络和磁盘。需要注意 OpenSSH for Windows 默认 shell 可能是 cmd，命令要带 `powershell -Command`。
 - `Sampler`：每台主机一个 goroutine，用 `time.Ticker` 按设置间隔（默认 2 s，加 ±10% 抖动，避免 9 台同时发）；连接断开时暂停，恢复后重置“上一次计数”；结果通过 `iter.Seq` / 回调推给 UI；UI 只在数值变化时刷新（MyGo 空闲不绘制，不能每秒强制重绘整窗）。
 
