@@ -19,7 +19,7 @@ The GitHub landing page is the [Chinese README](README.md). This file is the sam
 - **Minimap.** See which blocks are synced, click or drag a box to select, and drag squares to reorder.
 - **SSH.** Password, public key (OpenSSH, PEM, PuTTY `.ppk`), SSH agent and keyboard-interactive authentication; jump-host chains; SOCKS5 and HTTP proxies.
 - **Host keys.** Tako keeps its own `known_hosts`. A changed key is refused, and both fingerprints are shown.
-- **Monitoring**, with nothing installed on the server. Each block's footer shows CPU, memory and disk, and GPU when `nvidia-smi` or `rocm-smi` is present. A local terminal shows this computer; an SSH block shows that server. Click the footer for the monitor page.
+- **Monitoring**, with nothing installed on the server. Each block's footer shows CPU, memory and disk, and GPU when Linux has `nvidia-smi` or `rocm-smi`, or when a Mac reports its built-in GPU. A local terminal shows this computer; an SSH block shows that server. Click the footer for the monitor page.
 - **File transfer.** Upload, download, and copy between two servers (through this computer, or directly with `scp` / `rsync` if you allow that in Settings). The queue can pause and resume.
 - **Host library.** Import from `~/.ssh/config`, Xshell, SecureCRT and Termius. An export contains no passwords.
 - **Settings apply at once.** Language, light/dark, terminal color scheme (including an iTerm2 `.itermcolors` import), font, keepalive, monitoring and transfers.
@@ -76,7 +76,7 @@ An earlier build stored passwords in the system credential store under the servi
 
 ## Limits to know before you rely on it
 
-- Monitoring has been compared with the local OpenSSH on Linux. The macOS, Windows and GPU parsers are checked against fixtures written from the tools' documented formats, not against recordings from those machines.
+- Monitoring has been compared with the local OpenSSH on Linux. The macOS CPU, memory and disk fixtures, and the Windows and discrete-GPU parsers, are checked against texts written from the tools' documented formats. The Mac built-in GPU lines come from published `ioreg` output, not from a recording made in this repository (`internal/monitor/testdata/README.md`).
 - The Xshell, SecureCRT and Termius importers were written from public format documentation. The fixtures in the repository are not real exports from those programs.
 - A direct server-to-server copy of a directory cannot resume part-way. Direct mode needs the source key loaded in the local SSH agent.
 - Crash reports and "Copy diagnostics" are not uploaded. Read the text before pasting it into an issue.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -250,6 +251,9 @@ func TestDarwin_Fixtures(t *testing.T) {
 	if s2.DiskSplit {
 		t.Error("macOS cannot split disk reads from writes")
 	}
+	if len(s1.GPUs) != 0 || len(s2.GPUs) != 0 {
+		t.Errorf("no ioreg output, GPUs = %v / %v", s1.GPUs, s2.GPUs)
+	}
 }
 
 func TestDarwin_Info(t *testing.T) {
@@ -263,6 +267,250 @@ func TestDarwin_Info(t *testing.T) {
 	if want := time.Duration(1731548000-1731200000) * time.Second; in.Uptime != want {
 		t.Errorf("Uptime = %v, want %v", in.Uptime, want)
 	}
+}
+
+// macOS GPU lines: see testdata/README.md for which files are published
+// recordings and which are hand-composed.
+func TestDarwin_BuiltInGPU(t *testing.T) {
+	c := monitor.Darwin{}
+	base := fixture(t, "darwin-1.txt")
+	parse := func(t *testing.T, extra string) monitor.Sample {
+		t.Helper()
+		s, _, err := c.Parse(fmt.Appendf(nil, "%s\n%s", base, extra), monitor.Raw{}, t0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	section := func(name string) string {
+		return "##IOREG\n" + string(fixture(t, name))
+	}
+
+	t.Run("m1 pro", func(t *testing.T) {
+		s := parse(t, section("darwin-ioreg-m1.txt"))
+		if len(s.GPUs) != 1 {
+			t.Fatalf("GPUs = %+v", s.GPUs)
+		}
+		g := s.GPUs[0]
+		if g.Index != 0 || g.Name != "Apple M1 Pro" || g.Util != 2 || g.MemUsed != 340983808 || g.MemTotal != 0 || g.TempC != 0 || g.PowerW != 0 {
+			t.Fatalf("%+v", g)
+		}
+		near(t, "CPU", s.CPU, 100-84.22, 1e-6) // the rest of the sample still parses
+	})
+
+	t.Run("m3 pro", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, section("darwin-ioreg-m3.txt")))
+		if g.Name != "Apple M3 Pro" || g.Util != 16 || g.MemUsed != 568164352 || g.MemTotal != 0 || g.TempC != 0 {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	t.Run("intel clamps and drops a wrapped counter", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, section("darwin-ioreg-intel.txt")))
+		// "Device Utilization %" is 308, not the p-state figure 78.
+		if g.Name != "Intel GPU" || g.Util != 100 || g.MemUsed != 0 || g.MemTotal != 0 || g.TempC != 0 {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	t.Run("intel keeps a sane system-memory counter", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, section("darwin-ioreg-intel-mem.txt")))
+		if g.Util != 11 || g.MemUsed != 195330048 {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	t.Run("amd activity and discrete memory", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, section("darwin-ioreg-amd.txt")))
+		if g.Name != "AMD Radeon Pro 5500M" || g.Util != 37 || g.TempC != 62 || g.PowerW != 0 ||
+			g.MemUsed != 2147483648 || g.MemTotal != 8192<<20 {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	t.Run("no utilization key is not a card", func(t *testing.T) {
+		s := parse(t, `##IOREG
++-o AGXAcceleratorG13X  <class AGXAcceleratorG13X, id 0x1, registered, matched, active, busy 0 (1 ms), retain 1>
+      "IOClass" = "AGXAcceleratorG13X"
+      "model" = "Apple M1 Pro"
+      "PerformanceStatistics" = {"Alloc system memory"=100,"In use system memory"=50}
+`)
+		if len(s.GPUs) != 0 {
+			t.Fatalf("GPUs = %+v", s.GPUs)
+		}
+	})
+
+	t.Run("a reported zero is kept", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, `##IOREG
++-o AGXAcceleratorG13X  <class AGXAcceleratorG13X, id 0x1, registered, matched, active, busy 0 (1 ms), retain 1>
+      "model" = "Apple M1"
+      "PerformanceStatistics" = {"Device Utilization %"=0,"In use system memory"=4096}
+`))
+		if g.Util != 0 || g.MemUsed != 4096 || g.Name != "Apple M1" {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	t.Run("model forms", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, `##IOREG
++-o AGXAcceleratorG14X  <class AGXAcceleratorG14X, id 0x1, registered, matched, active, busy 0 (1 ms), retain 1>
+      "IOClass" = "AGXAcceleratorG14X"
+      "model" = <"Apple M2 Pro">
+      "PerformanceStatistics" = {"Device Utilization %"=4}
+`))
+		if g.Name != "Apple M2 Pro" || g.Util != 4 {
+			t.Fatalf("%+v", g)
+		}
+		g = onlyGPU(t, parse(t, `##IOREG
++-o AGXAcceleratorG13X  <class AGXAcceleratorG13X, id 0x1, registered, matched, active, busy 0 (1 ms), retain 1>
+      "IOClass" = "AGXAcceleratorG13X"
+      "model" = <6b100000>
+      "PerformanceStatistics" = {"Device Utilization %"=4,"In use system memory"=10}
+`))
+		if g.Name != "Apple GPU" || g.MemUsed != 10 {
+			t.Fatalf("hex model must not become the name: %+v", g)
+		}
+	})
+
+	t.Run("expanded dictionary", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, `##IOREG
++-o AGXAcceleratorG14X  <class AGXAcceleratorG14X, id 0x1, registered, matched, active, busy 0 (1 ms), retain 1>
+      "IOClass" = "AGXAcceleratorG14X"
+      "model" = "Apple M2"
+      "PerformanceStatistics" = {
+        "Device Utilization %" = 9
+        "Renderer Utilization %" = 8
+        "In use system memory" = 1048576
+      }
+`))
+		if g.Name != "Apple M2" || g.Util != 9 || g.MemUsed != 1048576 {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	t.Run("device utilization wins over activity", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, `##IOREG
++-o AMDRadeon  <class AMDRadeon, id 0x1, registered, matched, active, busy 0 (1 ms), retain 1>
+      "IOClass" = "AMDRadeonX6000"
+      "PerformanceStatistics" = {"GPU Activity(%)"=10,"Device Utilization %"=22}
+`))
+		if g.Util != 22 || g.Name != "AMD GPU" {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	nv := string(fixture(t, "nvidia-na.txt"))
+	t.Run("nvidia only keeps smi indexes", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, "##NVIDIA\n"+nv))
+		if g.Index != 0 || g.Name != "NVIDIA T4" || g.Util != 0 || g.TempC != 31 || g.PowerW != 0 {
+			t.Fatalf("%+v", g)
+		}
+	})
+
+	t.Run("builtin and nvidia are both kept", func(t *testing.T) {
+		s := parse(t, section("darwin-ioreg-m1.txt")+"\n##NVIDIA\n"+nv)
+		if len(s.GPUs) != 2 {
+			t.Fatalf("GPUs = %+v", s.GPUs)
+		}
+		if s.GPUs[0].Name != "Apple M1 Pro" || s.GPUs[0].Index != 0 || s.GPUs[0].Util != 2 {
+			t.Fatalf("builtin %+v", s.GPUs[0])
+		}
+		if s.GPUs[1].Name != "NVIDIA T4" || s.GPUs[1].Index != 1 || s.GPUs[1].TempC != 31 || s.GPUs[1].MemTotal != 15360*1024*1024 {
+			t.Fatalf("nvidia %+v", s.GPUs[1])
+		}
+	})
+
+	t.Run("nvidia-smi replaces an ioreg nvidia card", func(t *testing.T) {
+		s := parse(t, `##IOREG
++-o AGXAcceleratorG13X  <class AGXAcceleratorG13X, id 0x1, registered, matched, active, busy 0 (1 ms), retain 1>
+      "model" = "Apple M1 Pro"
+      "PerformanceStatistics" = {"Device Utilization %"=2,"In use system memory"=100}
++-o NVDA  <class NVDA, id 0x2, registered, matched, active, busy 0 (1 ms), retain 1>
+      "IOClass" = "NVDA"
+      "model" = "NVIDIA GeForce RTX 3080"
+      "PerformanceStatistics" = {"Device Utilization %"=40,"In use system memory"=100}
+##NVIDIA
+`+nv)
+		if len(s.GPUs) != 2 || s.GPUs[0].Name != "Apple M1 Pro" || s.GPUs[1].Name != "NVIDIA T4" {
+			t.Fatalf("GPUs = %+v", s.GPUs)
+		}
+	})
+
+	t.Run("ioreg nvidia stays when smi returns nothing", func(t *testing.T) {
+		g := onlyGPU(t, parse(t, `##IOREG
++-o NVDA  <class NVDA, id 0x2, registered, matched, active, busy 0 (1 ms), retain 1>
+      "model" = "NVIDIA GeForce RTX 3080"
+      "PerformanceStatistics" = {"Device Utilization %"=40}
+`))
+		if g.Name != "NVIDIA GeForce RTX 3080" || g.Util != 40 || g.Index != 0 {
+			t.Fatalf("%+v", g)
+		}
+	})
+}
+
+func onlyGPU(t *testing.T, s monitor.Sample) monitor.GPU {
+	t.Helper()
+	if len(s.GPUs) != 1 {
+		t.Fatalf("GPUs = %+v", s.GPUs)
+	}
+	return s.GPUs[0]
+}
+
+func TestDarwin_CommandReadsIORegAndNvidia(t *testing.T) {
+	script := darwinScriptOf(t)
+	if !strings.Contains(script, "/usr/sbin/ioreg -r -d 1 -w 0 -c IOAccelerator") || !strings.Contains(script, "nvidia-smi --query-gpu=") {
+		t.Fatalf("script dropped a GPU source:\n%s", script)
+	}
+	cmd := exec.CommandContext(t.Context(), "sh", "-n", "-c", script)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("sh -n: %v\n%s", err, out)
+	}
+}
+
+func TestDarwin_IORegFilterDropsTheLegend(t *testing.T) {
+	script := darwinScriptOf(t)
+	const marker = "/usr/sbin/ioreg -r -d 1 -w 0 -c IOAccelerator 2>/dev/null | "
+	_, after, found := strings.Cut(script, marker)
+	if !found {
+		t.Fatalf("script has no ioreg pipeline:\n%s", script)
+	}
+	filter, _, ok := strings.Cut(after, "; ")
+	if !ok || !strings.Contains(filter, "grep") {
+		t.Fatalf("filter = %q", filter)
+	}
+	input := string(fixture(t, "darwin-ioreg-m1.txt")) + "\n" +
+		`      "IOReportLegend" = ({"IOReportChannels"=((2,1,"In use system memory"),(1,1,"Device Utilization %"))})` + "\n"
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", filter)
+	cmd.Stdin = strings.NewReader(input)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("filter: %v\n%s", err, out)
+	}
+	text := string(out)
+	if strings.Contains(text, "IOReportLegend") || strings.Contains(text, "IOReportChannels") {
+		t.Fatalf("legend kept:\n%s", text)
+	}
+	if !strings.Contains(text, `"Device Utilization %"=2`) || !strings.Contains(text, "Apple M1 Pro") {
+		t.Fatalf("kept lines:\n%s", text)
+	}
+	s, _, err := monitor.Darwin{}.Parse(fmt.Appendf(nil, "%s\n##IOREG\n%s", fixture(t, "darwin-1.txt"), out), monitor.Raw{}, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.GPUs) != 1 || s.GPUs[0].Name != "Apple M1 Pro" || s.GPUs[0].Util != 2 || s.GPUs[0].MemUsed != 340983808 {
+		t.Fatalf("filtered sample GPUs = %+v", s.GPUs)
+	}
+}
+
+func darwinScriptOf(t *testing.T) string {
+	t.Helper()
+	cmd := monitor.Darwin{}.Command()
+	rest, ok := strings.CutPrefix(cmd, "sh -c '")
+	script, ok2 := strings.CutSuffix(rest, "'")
+	if !ok || !ok2 || strings.Contains(script, "'") {
+		t.Fatalf("command quoting would break: %s", cmd)
+	}
+	return script
 }
 
 // Windows, from hand-composed fixtures.

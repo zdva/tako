@@ -206,7 +206,7 @@
   "monitor.used": "已用",
   "monitor.user": "用户",
   "monitor.via.linux": "SSH · /proc、df",
-  "monitor.via.mac": "SSH · top / vm_stat / iostat",
+  "monitor.via.mac": "SSH · top / vm_stat / iostat / ioreg",
   "monitor.via.nvidia": "SSH · nvidia-smi / /proc",
   "monitor.via.rocm": "SSH · rocm-smi / /proc",
   "monitor.via.win": "SSH · PowerShell CIM",

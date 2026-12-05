@@ -1,0 +1,5 @@
++-o AMDRadeonX6000_AMDNavi21GraphicsAccelerator  <class AMDRadeonX6000_AMDNavi21GraphicsAccelerator, id 0x100000abc, registered, matched, active, busy 0 (4 ms), retain 8>
+      "IOClass" = "AMDRadeonX6000_AMDNavi21GraphicsAccelerator"
+      "model" = "AMD Radeon Pro 5500M"
+      "VRAM,totalMB" = 8192
+      "PerformanceStatistics" = {"GPU Activity(%)"=37,"vramUsedBytes"=2147483648,"Temperature(C)"=62}
