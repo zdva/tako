@@ -30,10 +30,15 @@ block that lost its connection is paused and rejoins when it is back.
 ## Monitoring and files
 
 Each block's footer shows CPU, memory and disk (and GPU where `nvidia-smi` /
-`rocm-smi` exist); click it for the monitor page. A local terminal shows this
-computer, and an SSH block shows that server. Nothing is installed on the
-server. *Transfer files…* (`Ctrl+Shift+Alt+T`) copies between this computer and
-servers, or between two servers, with a queue, resume and verification.
+`rocm-smi` exist). Click the resource readings for the monitor page; the path
+at the other end of the footer opens the file manager at that shell's
+directory. A local terminal shows this computer, and an SSH block shows that
+server. Nothing is installed on the server. *Files* (`Ctrl+Shift+Alt+E`) opens
+the same sheet: a host's menu always starts at that host's home, and the
+footer, the block menu, the palette and the shortcut start at the session
+directory. Text files open in editor tabs inside the sheet (UTF-8, up to
+8 MiB). *Transfer files…* (`Ctrl+Shift+Alt+T`) stays the copy queue: upload
+and download from the file manager join that queue.
 
 ## Settings (`Ctrl+Shift+,`)
 

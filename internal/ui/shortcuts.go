@@ -32,6 +32,7 @@ const (
 	actFind
 	actSettings
 	actZoom
+	actFiles
 )
 
 // Directions of actFocus, in the shortcut's arg.
@@ -101,6 +102,7 @@ func buildShortcutTable() []shortcut {
 		// ⌘⇧T would be the new-tab key plus Shift off macOS: Alt joins it.
 		{act: actTransfer, key: ui.KeyT, glyph: "T", mac: cmd | ui.Shift, other: ctrlA, group: "⌘⇧T"},
 		{act: actMinimap, key: ui.KeyG, glyph: "G", mac: cmd | ui.Alt, other: ctrlA, group: "⌘⌥G"},
+		{act: actFiles, key: ui.KeyE, glyph: "E", mac: cmd | ui.Alt, other: ctrlA, group: "⌘⌥E"},
 		{act: actFind, key: ui.KeyF, glyph: "F", mac: cmd, other: ctrlS, group: "⌘F"},
 		{act: actSettings, key: ui.KeyComma, glyph: ",", mac: cmd, other: ctrlS, group: "⌘,"},
 		{act: actZoom, key: ui.KeyEnter, glyph: "↵", mac: cmd | ui.Shift, other: ctrlS},
@@ -203,7 +205,15 @@ func (a *App) shortcuts(c *ui.Context) {
 		a.closeMonitor()
 		return
 	}
+	if a.filesOnTop() {
+		a.filesKeys(c)
+	}
 	for _, s := range shortcutTable {
+		// The editor's find is the same chord as terminal search on macOS.
+		// Leaving it unregistered lets the focused editor take it.
+		if a.files.open && a.editorFocused() && s.act == actFind {
+			continue
+		}
 		k, _ := s.keyOf()
 		if c.Shortcut(s.mods(), k) {
 			a.do(s.act, s.arg)
@@ -237,6 +247,14 @@ func (a *App) do(act actID, arg int) { //nolint:gocyclo // one case per action
 		}
 		a.focusBlock(b)
 	case actCloseTab:
+		if a.files.open {
+			if a.filesOnTop() {
+				if t := a.files.tab(); t != nil {
+					a.requestCloseEditor(a.files.active)
+				}
+			}
+			return
+		}
 		if a.mon.host != "" {
 			a.closeMonitor()
 			return
@@ -285,6 +303,12 @@ func (a *App) do(act actID, arg int) { //nolint:gocyclo // one case per action
 		if b != nil {
 			m.ToggleZoom(b)
 		}
+	case actFiles:
+		if a.files.open {
+			a.requestCloseFiles()
+			return
+		}
+		a.openFilesForBlock(b)
 	}
 }
 

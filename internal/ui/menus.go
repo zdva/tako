@@ -36,6 +36,9 @@ func (a *App) blockMenu(m *ui.Menu, b *workspace.Block) {
 			a.openMonitor(id)
 		}
 	}
+	if menuKey(m.Item(a.T(kFilesMenu)), actFiles).Chosen() {
+		a.openFilesForBlock(b)
+	}
 	if b.Kind == workspace.KindSSH {
 		if menuKey(m.Item(a.T(kXferMenu)), actTransfer).Chosen() {
 			a.openTransfer(b.HostID)

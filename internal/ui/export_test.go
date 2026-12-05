@@ -112,6 +112,8 @@ func namedAction(name string) (actID, int, bool) {
 		return actMinimap, 0, true
 	case "monitor":
 		return actMonitor, 0, true
+	case "files":
+		return actFiles, 0, true
 	case "focus-left":
 		return actFocus, dirLeft, true
 	case "focus-right":

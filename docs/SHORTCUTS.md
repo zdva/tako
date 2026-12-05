@@ -21,6 +21,7 @@ adds `⌥` or `⇧` as a second modifier, the other systems add `Alt`.
 | `⌘⌥⇧S` | `Ctrl+Shift+Alt+A` | Sync every block on, or all off when all were on |
 | `⌘⌥M` | `Ctrl+Shift+Alt+M` | Open the monitor page of the focused block (again, or `Esc`, or `⌘W`: back to the terminals). A local block shows this computer |
 | `⌘⇧T` | `Ctrl+Shift+Alt+T` | Open or close the file transfer sheet |
+| `⌘⌥E` | `Ctrl+Shift+Alt+E` | Open or close the file manager. With a focused block, it opens that session's directory (OSC 7, else where the tab started, else home). A host's menu opens that host's home instead |
 | `⌘⌥G` | `Ctrl+Shift+Alt+G` | Show / hide the minimap |
 | `⌘F` | `Ctrl+Shift+F` | Search in the terminal |
 | `⌘,` | `Ctrl+Shift+,` | Settings |

@@ -41,6 +41,8 @@ type harness struct {
 
 	resizeDelay time.Duration
 	files       transfer.Provider
+	pickFile    func(string) (string, error)
+	pickSave    func(string, string) (string, error)
 	localExec   func(string) (string, int)
 }
 
@@ -54,6 +56,9 @@ type harnessOpts struct {
 	exec func(cmd string) (string, int)
 	// files replaces the SSH file endpoints of the transfer sheet.
 	files transfer.Provider
+	// pickFile and pickSave stand in for the native choosers.
+	pickFile func(string) (string, error)
+	pickSave func(string, string) (string, error)
 	// localExec answers monitoring commands for a local terminal.
 	// Nil runs them on this computer.
 	localExec func(cmd string) (string, int)
@@ -77,7 +82,7 @@ func newHarness(t *testing.T, o harnessOpts) *harness {
 	if locale == "" {
 		locale = "en_US.UTF-8"
 	}
-	h := &harness{t: t, srv: srv, dirs: dirs, resizeDelay: o.resizeDelay, files: o.files, localExec: o.localExec}
+	h := &harness{t: t, srv: srv, dirs: dirs, resizeDelay: o.resizeDelay, files: o.files, pickFile: o.pickFile, pickSave: o.pickSave, localExec: o.localExec}
 	h.start(locale, o.sshConfig)
 	t.Cleanup(h.stop)
 	return h
@@ -90,6 +95,7 @@ func (h *harness) start(locale, sshConfig string) {
 		SSHConfig: sshConfig, Home: h.t.TempDir(),
 		SaveDelay: 20 * time.Millisecond, Backoff: []time.Duration{100 * time.Millisecond},
 		ResizeDelay: h.resizeDelay, Files: h.files,
+		PickFile: h.pickFile, PickSave: h.pickSave,
 		LocalExec: commandExec(h.localExec),
 	})
 	if err != nil {
