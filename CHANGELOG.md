@@ -24,6 +24,9 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 ### Fixed
 
+- Saving a host no longer races the debounced write. Flush waits for a save
+  that has already started, and for a change that arrived during it, so
+  hosts.json is on disk when Flush returns.
 - A file list that is already showing a transfer's destination updates when
   the upload, download or copy finishes, so the new files appear without
   leaving the folder. This covers the file manager and both panes of the
