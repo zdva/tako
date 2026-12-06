@@ -3,11 +3,13 @@ package ui_test
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -214,6 +216,70 @@ func (p homes) Endpoint(_ context.Context, l transfer.Location) (transfer.Endpoi
 }
 
 func (p homes) Reset(transfer.Location) {}
+
+// countingFiles counts directory listings and can hold the first read of a
+// file whose name starts with "hold-", so a test can watch the queue tick
+// without the job finishing.
+type countingFiles struct {
+	inner homes
+	reads *atomic.Int32
+	hold  <-chan struct{}
+}
+
+var _ transfer.Provider = (*countingFiles)(nil)
+
+func (c *countingFiles) Endpoint(ctx context.Context, l transfer.Location) (transfer.Endpoint, error) {
+	ep, err := c.inner.Endpoint(ctx, l)
+	if err != nil {
+		return nil, err
+	}
+	return countingEndpoint{Endpoint: ep, reads: c.reads, hold: c.hold}, nil
+}
+
+func (c *countingFiles) Reset(l transfer.Location) { c.inner.Reset(l) }
+
+type countingEndpoint struct {
+	transfer.Endpoint
+	reads *atomic.Int32
+	hold  <-chan struct{}
+}
+
+func (e countingEndpoint) FS() transport.FS {
+	return countingFS{FS: e.Endpoint.FS(), reads: e.reads, hold: e.hold}
+}
+
+type countingFS struct {
+	transport.FS
+	reads *atomic.Int32
+	hold  <-chan struct{}
+}
+
+func (f countingFS) ReadDir(name string) ([]fs.FileInfo, error) {
+	if f.reads != nil {
+		f.reads.Add(1)
+	}
+	return f.FS.ReadDir(name)
+}
+
+func (f countingFS) Open(name string) (transport.File, error) {
+	file, err := f.FS.Open(name)
+	if err != nil || f.hold == nil || !strings.HasPrefix(filepath.Base(name), "hold-") {
+		return file, err
+	}
+	return &holdFile{File: file, hold: f.hold}, nil
+}
+
+// holdFile blocks its first read until hold is closed.
+type holdFile struct {
+	transport.File
+	hold <-chan struct{}
+	once sync.Once
+}
+
+func (f *holdFile) Read(p []byte) (int, error) {
+	f.once.Do(func() { <-f.hold })
+	return f.File.Read(p)
+}
 
 type homeEndpoint struct {
 	transfer.Endpoint
@@ -438,6 +504,127 @@ func TestTransfer_DefaultFoldersFollowOSC7(t *testing.T) {
 		t.Fatalf("folders = %q, %q; want %q, %q", gotSrc, gotDst, srcDir, dstDir)
 	}
 	h.shot("transfer-osc7-folders")
+}
+
+func (h *harness) countText(s string) int {
+	h.t.Helper()
+	n := 0
+	for _, text := range h.tt.Texts() {
+		if text == s {
+			n++
+		}
+	}
+	return n
+}
+
+func TestTransfer_FinishedCopyRefreshesVisibleDestinations(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "web-01")
+	dst := filepath.Join(root, "web-02")
+	local := filepath.Join(root, "me")
+	elsewhere := filepath.Join(root, "elsewhere")
+	for _, d := range []string{src, dst, local, elsewhere} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(src, "old.txt"), 8)
+	write(t, filepath.Join(local, "hold-note.txt"), 32)
+	write(t, filepath.Join(local, "extra.txt"), 16)
+	write(t, filepath.Join(local, "side.txt"), 16)
+	hold := make(chan struct{})
+	var once sync.Once
+	release := func() { once.Do(func() { close(hold) }) }
+	reads := &atomic.Int32{}
+	byHost := map[model.ID]string{}
+	h := newHarness(t, harnessOpts{files: &countingFiles{
+		inner: homes{byHost: byHost, local: local}, reads: reads, hold: hold,
+	}})
+	t.Cleanup(release)
+	h.openAll(2)
+	srcID := blockByName(h, "web-01").HostID
+	dstID := blockByName(h, "web-02").HostID
+	byHost[srcID], byHost[dstID] = src, dst
+
+	h.openSheetFrom("web-01")
+	h.waitText("old.txt")
+	h.waitText("This folder is empty")
+	h.waitFor("listings settled", func() bool { return !h.tt.HasText("Loading…") })
+	gotSrc, gotDst := h.app.UI.PaneFolders()
+	if gotSrc != src || gotDst != dst {
+		t.Fatalf("panes = %q, %q; want %q, %q", gotSrc, gotDst, src, dst)
+	}
+	base := reads.Load()
+	if base == 0 {
+		t.Fatal("neither pane was listed")
+	}
+	h.app.Transfers.SetConcurrency(1)
+	id := h.addJob(transfer.Location{Path: filepath.Join(local, "hold-note.txt")}, transfer.Location{Host: dstID, Path: dst})
+	h.waitJob(id, transfer.StateRunning)
+	// The sheet is open, so progress ticks wake the window. They must not read the folder.
+	deadline := time.Now().Add(700 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if got := reads.Load(); got != base {
+			t.Fatalf("ReadDir while the copy was still running: %d, want %d", got, base)
+		}
+		info, ok := h.app.Transfers.Job(id)
+		if !ok || info.State != transfer.StateRunning {
+			t.Fatalf("job left running before the tick window ended: %+v", info)
+		}
+		if h.tt.HasText("hold-note.txt.tako-part") {
+			t.Fatal("a progress tick listed the part file")
+		}
+		h.tt.Frame()
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	canceled := h.addJob(transfer.Location{Path: filepath.Join(local, "nope.txt")}, transfer.Location{Host: dstID, Path: dst})
+	if err := h.app.Transfers.Cancel(canceled); err != nil {
+		t.Fatal(err)
+	}
+	h.waitJob(canceled, transfer.StateCanceled)
+	h.expectNoRelist(reads, base, 400*time.Millisecond)
+	if h.countText("nope.txt") != 1 {
+		t.Fatalf("canceled job shown %d times; screen: %q", h.countText("nope.txt"), h.tt.Texts())
+	}
+
+	release()
+	h.waitFor("the target lists hold-note.txt", func() bool {
+		return !h.tt.HasText("This folder is empty") && h.countText("hold-note.txt") >= 2
+	})
+	if n := h.countText("hold-note.txt"); n != 2 {
+		t.Fatalf("hold-note.txt shown %d times, want the queue and the target pane", n)
+	}
+	if got := reads.Load(); got != base+1 {
+		t.Fatalf("ReadDir calls = %d, want %d after the target refresh", got, base+1)
+	}
+	if s, d := h.app.UI.PaneFolders(); s != src || d != dst {
+		t.Fatalf("completion moved the panes to %q, %q", s, d)
+	}
+
+	// The source pane is showing this destination, so it has to gain the file too.
+	base = reads.Load()
+	extra := h.addJob(transfer.Location{Path: filepath.Join(local, "extra.txt")}, transfer.Location{Host: srcID, Path: src})
+	h.waitJob(extra, transfer.StateDone)
+	// A source row draws the name twice (the checkbox and the text). The queue adds one more.
+	h.waitFor("the source pane lists extra.txt", func() bool { return h.countText("extra.txt") >= 3 })
+	if got := reads.Load(); got != base+1 {
+		t.Fatalf("source ReadDir calls = %d, want %d", got, base+1)
+	}
+	if n := h.countText("extra.txt"); n != 3 {
+		t.Fatalf("extra.txt shown %d times, want the queue and the source pane", n)
+	}
+
+	base = reads.Load()
+	side := h.addJob(transfer.Location{Path: filepath.Join(local, "side.txt")}, transfer.Location{Host: dstID, Path: elsewhere})
+	h.waitJob(side, transfer.StateDone)
+	h.expectNoRelist(reads, base, 400*time.Millisecond)
+	if s, d := h.app.UI.PaneFolders(); s != src || d != dst {
+		t.Fatalf("a transfer elsewhere moved the panes to %q, %q", s, d)
+	}
+	if h.countText("side.txt") != 1 {
+		t.Fatalf("side.txt shown %d times; a pane listed a folder it is not showing", h.countText("side.txt"))
+	}
 }
 
 func TestTransfer_FolderOfAnotherHostIsNotUsed(t *testing.T) {

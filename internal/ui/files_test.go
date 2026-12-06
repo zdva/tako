@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -643,4 +645,245 @@ func (f *flakyFiles) Endpoint(ctx context.Context, loc transfer.Location) (trans
 func (f *flakyFiles) Reset(loc transfer.Location) {
 	f.resets++
 	f.inner.Reset(loc)
+}
+
+func (h *harness) hasFileRow(name string) bool {
+	h.t.Helper()
+	_, ok := h.tt.AccessByRole(ui.RoleButton, name)
+	return ok
+}
+
+func (h *harness) waitFileRow(name string) {
+	h.t.Helper()
+	h.waitFor("file "+name, func() bool { return h.hasFileRow(name) })
+}
+
+func (h *harness) addJob(src, dst transfer.Location) int {
+	h.t.Helper()
+	id, err := h.app.Transfers.Add(transfer.Spec{Src: src, Dst: dst, Policy: transfer.PolicyOverwrite})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return id
+}
+
+func (h *harness) waitJob(id int, state transfer.State) {
+	h.t.Helper()
+	h.waitFor(state.String(), func() bool {
+		info, ok := h.app.Transfers.Job(id)
+		return ok && info.State == state
+	})
+}
+
+// expectNoRelist frames until the deadline and fails if the folder is read again.
+func (h *harness) expectNoRelist(reads *atomic.Int32, base int32, d time.Duration) {
+	h.t.Helper()
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		if got := reads.Load(); got != base {
+			h.t.Fatalf("ReadDir calls = %d, want %d", got, base)
+		}
+		h.tt.Frame()
+		time.Sleep(15 * time.Millisecond)
+	}
+}
+
+func TestFiles_CompletedUploadRefreshesTheOpenFolder(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "work")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "there.txt"), 8)
+	src := filepath.Join(root, "arrived.txt")
+	write(t, src, 20)
+	reads := &atomic.Int32{}
+	h := newHarness(t, harnessOpts{
+		files:    &countingFiles{inner: homes{local: dir, byHost: map[model.ID]string{}}, reads: reads},
+		pickFile: func(string) (string, error) { return src, nil },
+	})
+	if _, err := h.app.Model.OpenLocal(dir); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	h.clickFolder(dir)
+	h.waitFileRow("there.txt")
+	base := reads.Load()
+	if base == 0 {
+		t.Fatal("the folder was never listed")
+	}
+	h.click("Upload")
+	h.waitFileRow("arrived.txt")
+	if !h.hasFileRow("there.txt") {
+		t.Fatal("the folder lost the files it already showed")
+	}
+	if h.hasFileRow("arrived.txt.tako-part") {
+		t.Fatal("the list shows the part file instead of the finished one")
+	}
+	if got := reads.Load(); got != base+1 {
+		t.Fatalf("ReadDir calls = %d, want %d (one refresh when the upload finished)", got, base+1)
+	}
+	if !h.tt.HasText(dir) {
+		t.Fatal("the file manager left the destination folder")
+	}
+}
+
+func TestFiles_RemoteUploadAndDownloadRefreshTheFolderOnScreen(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	down := filepath.Join(root, "down")
+	for _, d := range []string{home, down} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(home, "already.txt"), 4)
+	write(t, filepath.Join(down, "stay.txt"), 4)
+	upload := filepath.Join(root, "uploaded.txt")
+	write(t, upload, 12)
+	write(t, filepath.Join(home, "landed.txt"), 12)
+	byHost := map[model.ID]string{}
+	reads := &atomic.Int32{}
+	h := newHarness(t, harnessOpts{files: &countingFiles{
+		inner: homes{local: down, byHost: byHost}, reads: reads,
+	}})
+	saved := h.addHost("web-01")
+	byHost[saved.ID] = home
+	if err := h.tt.RightClick("web-01"); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	if err := h.tt.ChooseMenuItem("Files"); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFileRow("already.txt")
+	base := reads.Load()
+	h.addJob(transfer.Location{Path: upload}, transfer.Location{Host: saved.ID, Path: home})
+	h.waitFileRow("uploaded.txt")
+	if !h.hasFileRow("already.txt") {
+		t.Fatal("the host folder lost already.txt")
+	}
+	if got := reads.Load(); got != base+1 {
+		t.Fatalf("host ReadDir calls = %d, want %d", got, base+1)
+	}
+
+	h.closeFiles()
+	if _, err := h.app.Model.OpenLocal(down); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	h.clickFolder(down)
+	h.waitFileRow("stay.txt")
+	base = reads.Load()
+	h.addJob(
+		transfer.Location{Host: saved.ID, Path: filepath.Join(home, "landed.txt")},
+		transfer.Location{Path: down},
+	)
+	h.waitFileRow("landed.txt")
+	if !h.hasFileRow("stay.txt") {
+		t.Fatal("the download folder lost stay.txt")
+	}
+	if got := reads.Load(); got != base+1 {
+		t.Fatalf("download ReadDir calls = %d, want %d", got, base+1)
+	}
+	if !h.tt.HasText(down) {
+		t.Fatal("the download switched away from the destination folder")
+	}
+}
+
+func TestFiles_FailedTransferAndOtherFolderDoNotRefresh(t *testing.T) {
+	root := t.TempDir()
+	view := filepath.Join(root, "view")
+	other := filepath.Join(root, "other")
+	for _, d := range []string{view, other} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(view, "stay.txt"), 4)
+	secret := filepath.Join(root, "secret.txt")
+	write(t, secret, 8)
+	reads := &atomic.Int32{}
+	h := newHarness(t, harnessOpts{files: &countingFiles{
+		inner: homes{local: view, byHost: map[model.ID]string{}}, reads: reads,
+	}})
+	if _, err := h.app.Model.OpenLocal(view); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	h.clickFolder(view)
+	h.waitFileRow("stay.txt")
+	base := reads.Load()
+
+	failed := h.addJob(transfer.Location{Path: filepath.Join(root, "missing.txt")}, transfer.Location{Path: view})
+	h.waitJob(failed, transfer.StateFailed)
+	h.expectNoRelist(reads, base, 400*time.Millisecond)
+	if h.hasFileRow("missing.txt") {
+		t.Fatal("a failed transfer appeared in the destination list")
+	}
+	if !h.hasFileRow("stay.txt") {
+		t.Fatal("the open folder changed")
+	}
+
+	away := h.addJob(transfer.Location{Path: secret}, transfer.Location{Path: other})
+	h.waitJob(away, transfer.StateDone)
+	h.expectNoRelist(reads, base, 400*time.Millisecond)
+	if _, err := os.Stat(filepath.Join(other, "secret.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if h.hasFileRow("secret.txt") {
+		t.Fatal("a transfer into another folder was shown here, or the view moved there")
+	}
+	if !h.tt.HasText(view) || h.tt.HasText(other) {
+		t.Fatalf("folder on screen changed; screen: %q", h.tt.Texts())
+	}
+}
+
+func TestFiles_NewFolderAppearsWhenViewingItsParent(t *testing.T) {
+	root := t.TempDir()
+	parent := filepath.Join(root, "parent")
+	kept := filepath.Join(parent, "kept")
+	if err := os.MkdirAll(kept, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	note := filepath.Join(root, "note.txt")
+	write(t, note, 8)
+	inside := filepath.Join(root, "inside.txt")
+	write(t, inside, 8)
+	reads := &atomic.Int32{}
+	h := newHarness(t, harnessOpts{files: &countingFiles{
+		inner: homes{local: parent, byHost: map[model.ID]string{}}, reads: reads,
+	}})
+	if _, err := h.app.Model.OpenLocal(parent); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	h.clickFolder(parent)
+	h.waitFileRow("kept")
+
+	fresh := filepath.Join(parent, "freshdir")
+	made := h.addJob(transfer.Location{Path: note}, transfer.Location{Path: fresh})
+	h.waitJob(made, transfer.StateDone)
+	h.waitFileRow("freshdir")
+	if h.hasFileRow("note.txt") {
+		t.Fatal("the parent listed a file that landed inside the new folder")
+	}
+	if !h.tt.HasText(parent) || h.tt.HasText(fresh) {
+		t.Fatal("viewing the parent jumped into the new folder")
+	}
+
+	// kept is already a row, so a file landing inside it must not re-list the parent.
+	base := reads.Load()
+	nested := h.addJob(transfer.Location{Path: inside}, transfer.Location{Path: kept})
+	h.waitJob(nested, transfer.StateDone)
+	h.expectNoRelist(reads, base, 400*time.Millisecond)
+	if _, err := os.Stat(filepath.Join(kept, "inside.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if h.hasFileRow("inside.txt") {
+		t.Fatal("the parent listed a file that landed in a folder it already showed")
+	}
+	if !h.hasFileRow("kept") || !h.hasFileRow("freshdir") {
+		t.Fatal("the parent listing lost a folder")
+	}
 }
