@@ -20,7 +20,11 @@ second because numbers move. Remote cost must stay under 1% of a core.
   - Linux: `/proc/stat`, `/proc/meminfo`, `/proc/loadavg`, `/proc/diskstats`,
     `/proc/net/dev`, `df -P`, `nvidia-smi` or `rocm-smi` when present. The
     command is wrapped in `sh -c '…'` so any login shell works.
-  - macOS: `top -l 1`, `vm_stat`, `iostat`, `netstat -ib`, `df`.
+  - macOS: `top`, `vm_stat`, `iostat`, `netstat -ib`, `df`, and `ioreg` for the
+    built-in GPU (`IOAccelerator` `PerformanceStatistics`; no administrator
+    password, so temperature and power are not available that way). `nvidia-smi`
+    still runs when that binary exists. If it returns cards, those replace any
+    NVIDIA entry from `ioreg` and are listed after the built-in GPU.
   - Windows: one PowerShell `-EncodedCommand` that reads CIM/performance
     classes and prints JSON; it works under both `cmd.exe` and PowerShell
     login shells.
@@ -45,14 +49,16 @@ second because numbers move. Remote cost must stay under 1% of a core.
 
 ## Fixtures: what is recorded and what is not
 
-Linux fixtures are recordings from a real machine. The macOS, Windows, NVIDIA
-and ROCm fixtures are **composed by hand** in the exact formats the tools print,
-from documentation and published output; no such machine was available. Parser
-tests pass on them, but they prove the parsers match the documented formats,
-not that every real machine prints exactly that. Before a release they are to
-be replaced with recordings (`Collector.Command()` on a real host, saved
-verbatim); the tests do not change. `internal/monitor/testdata/README.md` says
-the same.
+Linux fixtures are recordings from a real machine. The macOS CPU, memory and
+disk fixtures, and the Windows, NVIDIA and ROCm fixtures, are **composed by
+hand** in the exact formats the tools print, from documentation and published
+output; no such machine was available. The macOS GPU fixtures are trimmed from
+published `ioreg` pastes (Apple and Intel) or, for AMD, composed in that same
+shape; see `internal/monitor/testdata/README.md`. Parser tests pass on them,
+but they prove the parsers match those texts, not that every real machine
+prints exactly that. Before a release the hand-composed ones are to be
+replaced with recordings (`Collector.Command()` on a real host, saved
+verbatim); the tests do not change.
 
 ## Consequences
 

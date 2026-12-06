@@ -32,7 +32,7 @@ type Sample struct {
 	// NetRx and NetTx are bytes per second over all real interfaces.
 	NetRx, NetTx float64
 
-	// GPUs is empty when the machine has none or the tools are missing.
+	// GPUs is empty when the machine has none or nothing reported a utilization.
 	GPUs []GPU
 
 	// Latency is the round trip of the SSH connection, 0 when not measured.
