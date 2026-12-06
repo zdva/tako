@@ -17,7 +17,7 @@ Tako 是给一群服务器用的桌面 SSH 终端。同一窗口里并排打开�
 - **小地图**。看哪些块在同步，可以点选、框选，也可以拖动重排。
 - **SSH**。密码、公钥（OpenSSH、PEM、PuTTY `.ppk`）、SSH Agent、键盘交互；跳板链；SOCKS5 与 HTTP 代理。
 - **主机密钥**。使用 Tako 自己的 `known_hosts`。密钥变了就拒绝连接，并显示新旧指纹。
-- **监控**。不在服务器上安装程序。块底部显示 CPU、内存、磁盘；主机上有 `nvidia-smi` 或 `rocm-smi` 时也显示 GPU。本地终端显示的是本机，SSH 块显示的是那台服务器。点底部进入监控页。
+- **监控**。不在服务器上安装程序。块底部显示 CPU、内存、磁盘；Linux 上有 `nvidia-smi` 或 `rocm-smi` 时显示 GPU，Mac 能读到内置显卡时也显示。本地终端显示的是本机，SSH 块显示的是那台服务器。点底部进入监控页。
 - **传文件**。上传、下载，以及两台服务器之间互传（经本机中转，或在设置里允许后用 `scp` / `rsync` 直连）。有队列，可以暂停和续传。
 - **主机库**。从 `~/.ssh/config`、Xshell、SecureCRT、Termius 导入。导出文件不含密码。
 - **设置立即生效**。语言、浅色/深色、终端配色（含导入 iTerm2 `.itermcolors`）、字体、保活、监控和传输。
@@ -74,7 +74,7 @@ Linux / Windows 的主键是 `Ctrl+Shift`，单独的 `Ctrl+C` 仍交给 shell�
 
 ## 使用前需要知道的限制
 
-- 监控在 Linux 上对过本机 OpenSSH。macOS、Windows 和 GPU 的解析器是按工具文档手写的样例，不是实机录制。
+- 监控在 Linux 上对过本机 OpenSSH。macOS 的 CPU、内存、磁盘样例，以及 Windows 和独立显卡的解析器，是按工具文档手写的。Mac 内置 GPU 的 `ioreg` 行来自公开发表的输出，不是在本仓库的机器上录的（见 `internal/monitor/testdata/README.md`）。
 - Xshell、SecureCRT、Termius 的导入按公开格式编写。仓库里的样例不是这些软件导出的真实文件。
 - 两台服务器直连拷贝目录时，不能从中途续传。直连需要本机 SSH Agent 里已经有源主机的密钥。
 - 崩溃报告和「复制诊断信息」不会上传。贴到 issue 之前请再看一眼内容。

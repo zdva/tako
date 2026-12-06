@@ -21,6 +21,11 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
   the shortcut open the session directory (OSC 7, else where the tab started,
   else home). Text files up to 8 MiB open in editor tabs inside the sheet.
   Upload and download join the existing transfer queue.
+- A Mac shows built-in GPU utilization in the footer and on the monitor page,
+  including a local terminal, when `ioreg` can read it. Nothing is installed
+  and no administrator password is asked. An NVIDIA card is still read with
+  `nvidia-smi` when that command returns cards; both are shown, the built-in
+  GPU first.
 
 ### Fixed
 
@@ -35,7 +40,7 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
   refresh the list, and a transfer into some other folder does not switch
   the view there.
 - A local terminal's footer shows this computer's CPU, memory and disk (and
-  GPU when `nvidia-smi` or `rocm-smi` is present). Several local blocks share
+  GPU when the machine reports one). Several local blocks share
   one reading. Click the resource readings, use the monitor shortcut, the block
   menu or the command palette to open the monitor page. The path at the other
   end of the footer opens the file manager. An SSH block still shows that
