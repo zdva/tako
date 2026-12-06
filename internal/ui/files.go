@@ -214,33 +214,47 @@ func (a *App) closeFiles() {
 	*f = filesUI{}
 }
 
-func (a *App) listFiles() {
+func (a *App) listFiles() { a.reloadFiles(false) }
+
+// reloadFiles reads the file manager's folder again. quiet keeps the current
+// folder and, when the read fails, the rows already on screen. A finished
+// transfer uses it so the new names appear without a blank loading line and
+// without moving the user to another folder.
+func (a *App) reloadFiles(quiet bool) {
 	f := &a.files
 	f.gen++
 	gen, loc, dir := f.gen, f.loc(), f.dir
-	f.loading, f.err = true, ""
+	if !quiet {
+		f.loading, f.err = true, ""
+	}
 	ctx, files := f.ctx, a.d.Files
 	go func() {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		entries, got, err := listWithRetry(ctx, files, loc, dir)
-		a.Post(func() {
-			if !f.open || f.gen != gen {
-				return
-			}
-			f.loading = false
-			if got != "" {
-				f.dir = got
-			}
-			if err != nil {
-				f.err = a.filesErr(err)
-				f.entries = nil
-				return
-			}
-			f.err = ""
-			f.entries = entries
-		})
+		a.Post(func() { a.applyFiles(gen, quiet, entries, got, err) })
 	}()
+}
+
+func (a *App) applyFiles(gen int, quiet bool, entries []transfer.Entry, got string, err error) {
+	f := &a.files
+	if !f.open || f.gen != gen {
+		return
+	}
+	f.loading = false
+	if err != nil {
+		if quiet {
+			return
+		}
+		f.err = a.filesErr(err)
+		f.entries = nil
+		return
+	}
+	f.err = ""
+	if !quiet && got != "" {
+		f.dir = got
+	}
+	f.entries = entries
 }
 
 func listWithRetry(ctx context.Context, p transfer.Provider, loc transfer.Location, dir string) ([]transfer.Entry, string, error) {

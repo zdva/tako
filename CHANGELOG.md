@@ -29,6 +29,16 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 ### Fixed
 
+- Saving a host no longer races the debounced write. Flush waits for a save
+  that has already started, and for a change that arrived during it, so
+  hosts.json is on disk when Flush returns.
+- A file list that is already showing a transfer's destination updates when
+  the upload, download or copy finishes, so the new files appear without
+  leaving the folder. This covers the file manager and both panes of the
+  transfer sheet. A folder the transfer had to create also appears when its
+  parent is the folder on screen. A failed or cancelled transfer does not
+  refresh the list, and a transfer into some other folder does not switch
+  the view there.
 - A local terminal's footer shows this computer's CPU, memory and disk (and
   GPU when the machine reports one). Several local blocks share
   one reading. Click the resource readings, use the monitor shortcut, the block

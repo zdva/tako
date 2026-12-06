@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -211,6 +213,77 @@ func TestSaver_FlushWritesPendingNow(t *testing.T) {
 	s.Flush()
 	if n != 1 {
 		t.Errorf("a closed saver saved")
+	}
+}
+
+func TestSaver_FlushWaitsForTheSaveAlreadyRunning(t *testing.T) {
+	t.Parallel()
+	started := make(chan struct{})
+	hold := make(chan struct{})
+	var once sync.Once
+	release := func() { once.Do(func() { close(hold) }) }
+	var n atomic.Int32
+	s := NewSaver(5*time.Millisecond, func() error {
+		if n.Add(1) == 1 {
+			close(started)
+			<-hold
+		}
+		return nil
+	}, nil)
+	defer s.Close()
+	defer release()
+	s.Request()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("save never started")
+	}
+	done := make(chan struct{})
+	go func() {
+		s.Flush()
+		close(done)
+	}()
+	select {
+	case <-done:
+		t.Fatal("Flush returned while the save was still running")
+	case <-time.After(50 * time.Millisecond):
+	}
+	release()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Flush did not return after the save finished")
+	}
+	if got := n.Load(); got != 1 {
+		t.Fatalf("saves = %d, want 1", got)
+	}
+}
+
+func TestSaver_FlushIncludesAChangeThatArrivedDuringTheSave(t *testing.T) {
+	t.Parallel()
+	started := make(chan struct{})
+	hold := make(chan struct{})
+	var once sync.Once
+	release := func() { once.Do(func() { close(hold) }) }
+	var n atomic.Int32
+	s := NewSaver(time.Hour, func() error {
+		if n.Add(1) == 1 {
+			close(started)
+			<-hold
+		}
+		return nil
+	}, nil)
+	defer s.Close()
+	defer release()
+	s.Request()
+	go func() {
+		<-started
+		s.Request()
+		release()
+	}()
+	s.Flush()
+	if got := n.Load(); got != 2 {
+		t.Fatalf("saves = %d, want 2", got)
 	}
 }
 

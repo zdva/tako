@@ -122,46 +122,72 @@ func (a *App) setPane(p *xferPane, host model.ID, dir string) {
 }
 
 // listPane reads the pane's folder in the background.
-func (a *App) listPane(p *xferPane) {
+func (a *App) listPane(p *xferPane) { a.reloadPane(p, false) }
+
+// reloadPane reads the pane's folder. quiet keeps the path field and, when
+// the read fails, the rows already on screen, so a finished transfer can
+// update the list without blanking it or moving the folder.
+func (a *App) reloadPane(p *xferPane, quiet bool) {
 	p.gen++
 	gen, host, dir := p.gen, p.host, p.path
-	p.loading, p.err = true, ""
-	x := &a.xfer
-	ctx := x.ctx
+	if !quiet {
+		p.loading, p.err = true, ""
+	}
+	ctx := a.xfer.ctx
 	files := a.d.Files
 	go func() {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
-		loc := transfer.Location{Host: host}
-		var (
-			entries []transfer.Entry
-			err     error
-		)
-		ep, err := files.Endpoint(ctx, loc)
-		if err == nil {
-			if dir == "" {
-				dir, err = ep.FS().Home()
-			}
-		}
-		if err == nil {
-			entries, err = transfer.List(ctx, ep, dir)
-		}
-		if err != nil {
-			files.Reset(loc)
-		}
-		a.Post(func() {
-			if p.gen != gen {
-				return
-			}
-			p.loading = false
-			if err != nil {
-				p.err = err.Error()
-				return
-			}
-			p.path, p.input, p.entries = dir, dir, entries
-			p.checked = map[string]*bool{}
-		})
+		entries, got, err := readPane(ctx, files, host, dir)
+		a.Post(func() { a.applyPane(p, gen, quiet, entries, got, err) })
 	}()
+}
+
+func readPane(ctx context.Context, files transfer.Provider, host model.ID, dir string) ([]transfer.Entry, string, error) {
+	loc := transfer.Location{Host: host}
+	ep, err := files.Endpoint(ctx, loc)
+	if err == nil && dir == "" {
+		dir, err = ep.FS().Home()
+	}
+	var entries []transfer.Entry
+	if err == nil {
+		entries, err = transfer.List(ctx, ep, dir)
+	}
+	if err != nil {
+		files.Reset(loc)
+		return nil, dir, err
+	}
+	return entries, dir, nil
+}
+
+func (a *App) applyPane(p *xferPane, gen int, quiet bool, entries []transfer.Entry, dir string, err error) {
+	if p.gen != gen {
+		return
+	}
+	p.loading = false
+	if err != nil {
+		if !quiet {
+			p.err = err.Error()
+		}
+		return
+	}
+	p.err = ""
+	p.entries = entries
+	if quiet {
+		pruneChecks(p, entries)
+		return
+	}
+	p.path, p.input = dir, dir
+	p.checked = map[string]*bool{}
+}
+
+// pruneChecks drops checks for names the folder no longer has.
+func pruneChecks(p *xferPane, entries []transfer.Entry) {
+	for name := range p.checked {
+		if !slices.ContainsFunc(entries, func(e transfer.Entry) bool { return e.Name == name }) {
+			delete(p.checked, name)
+		}
+	}
 }
 
 // enter opens a folder of the pane.
@@ -790,7 +816,9 @@ func verifyOf(s string) transfer.VerifyMode {
 
 // OnJob is the queue's subscription: it wakes the window when a job changes
 // state, and for progress ticks only while the transfer sheet is open, so a
-// copy running in the background costs the idle window nothing.
+// copy running in the background costs the idle window nothing. When a job
+// has just finished successfully, listings that are already showing its
+// destination are read again. Ticks, failures and cancellations do not.
 func (a *App) OnJob(j transfer.JobInfo) {
 	a.jobMu.Lock()
 	if a.jobState == nil {
@@ -799,7 +827,102 @@ func (a *App) OnJob(j transfer.JobInfo) {
 	prev, seen := a.jobState[j.ID]
 	a.jobState[j.ID] = j.State
 	a.jobMu.Unlock()
+	arrived := seen && prev != j.State && j.State == transfer.StateDone
 	if !seen || prev != j.State || a.xferOpen.Load() {
-		a.Post(func() {})
+		dst := j.Spec.Dst
+		a.Post(func() {
+			if arrived {
+				a.refreshDestination(dst)
+			}
+		})
 	}
+}
+
+// refreshDestination re-reads open listings of the folder a transfer has just
+// filled. A listing of that folder's parent is included only when the
+// destination folder is not already one of its rows, which is when the job
+// created it. The folder on screen does not change.
+func (a *App) refreshDestination(dst transfer.Location) {
+	if a.files.showsDestination(dst) {
+		a.reloadFiles(true)
+	}
+	if !a.xfer.open {
+		return
+	}
+	if a.xfer.dst.showsDestination(dst) {
+		a.reloadPane(&a.xfer.dst, true)
+	}
+	if a.xfer.src.showsDestination(dst) {
+		a.reloadPane(&a.xfer.src, true)
+	}
+}
+
+func (f *filesUI) showsDestination(dst transfer.Location) bool {
+	if !f.open {
+		return false
+	}
+	host := model.ID("")
+	if f.remote() {
+		host = f.host
+	}
+	return listingShows(f.remote(), host, f.dir, f.entries, dst)
+}
+
+func (p *xferPane) showsDestination(dst transfer.Location) bool {
+	return listingShows(p.remote(), p.host, p.path, p.entries, dst)
+}
+
+// listingShows reports whether a folder listing should be re-read after a
+// transfer into dst. It matches the destination itself, and the parent when
+// the destination folder is not already listed there.
+func listingShows(remote bool, host model.ID, dir string, entries []transfer.Entry, dst transfer.Location) bool {
+	if !sameMachine(remote, host, dst) || dir == "" || dst.Path == "" {
+		return false
+	}
+	if sameFolder(remote, dir, dst.Path) {
+		return true
+	}
+	return parentNeedsRefresh(remote, dir, entries, dst.Path)
+}
+
+func sameMachine(remote bool, host model.ID, dst transfer.Location) bool {
+	if dst.Local() {
+		return !remote && host == ""
+	}
+	return remote && host == dst.Host
+}
+
+func parentNeedsRefresh(remote bool, dir string, entries []transfer.Entry, dest string) bool {
+	dest = cleanDir(remote, dest)
+	parent := parentDir(remote, dest)
+	if !sameFolder(remote, dir, parent) || sameFolder(remote, parent, dest) {
+		return false
+	}
+	base := folderBase(remote, dest)
+	if base == "" || base == "." || base == "/" || base == string(filepath.Separator) {
+		return false
+	}
+	return !slices.ContainsFunc(entries, func(e transfer.Entry) bool { return e.Name == base })
+}
+
+func sameFolder(remote bool, a, b string) bool {
+	return cleanDir(remote, a) == cleanDir(remote, b)
+}
+
+func cleanDir(remote bool, dir string) string {
+	if remote {
+		return path.Clean(dir)
+	}
+	return filepath.Clean(dir)
+}
+
+func folderBase(remote bool, dir string) string {
+	return pathBase(remote, cleanDir(remote, dir))
+}
+
+func pathBase(remote bool, dir string) string {
+	if remote {
+		return path.Base(dir)
+	}
+	return filepath.Base(dir)
 }
