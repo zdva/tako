@@ -29,6 +29,11 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 ### Fixed
 
+- The file manager's Upload button shows the new file when that upload
+  finishes, without leaving the folder. Choosing the file blocks the window,
+  so the sheet's folder was sometimes still unknown and the job was queued
+  with an empty path. That completion did not count as the folder on screen,
+  and the list stayed as it was.
 - Saving a host no longer races the debounced write. Flush waits for a save
   that has already started, and for a change that arrived during it, so
   hosts.json is on disk when Flush returns.

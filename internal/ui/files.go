@@ -60,6 +60,12 @@ type filesUI struct {
 	prompt   filesPrompt
 	ask      filesAsk
 	conflict *filesConflict
+	// pendingUpload is a file chosen with Upload before the sheet knew its
+	// folder. The system dialog blocks the UI thread, so the first listing
+	// may still be unapplied and dir is empty; queueing then would aim the
+	// job at that empty path, and the completion hook would not re-read the
+	// folder the sheet is about to show.
+	pendingUpload string
 }
 
 // editTab is one file open in the sheet. It is not a workspace tab.
@@ -173,6 +179,7 @@ func (a *App) openFilesTarget(local bool, host model.ID, dir string) {
 	a.bindFiles(local, host)
 	f.dir = dir
 	f.selected = ""
+	f.pendingUpload = ""
 	a.listFiles()
 }
 
@@ -246,6 +253,7 @@ func (a *App) applyFiles(gen int, quiet bool, entries []transfer.Entry, got stri
 		if quiet {
 			return
 		}
+		f.pendingUpload = ""
 		f.err = a.filesErr(err)
 		f.entries = nil
 		return
@@ -255,6 +263,7 @@ func (a *App) applyFiles(gen int, quiet bool, entries []transfer.Entry, got stri
 		f.dir = got
 	}
 	f.entries = entries
+	a.flushPendingUpload()
 }
 
 func listWithRetry(ctx context.Context, p transfer.Provider, loc transfer.Location, dir string) ([]transfer.Entry, string, error) {
@@ -346,7 +355,30 @@ func (a *App) filesUpload() {
 	if err != nil || picked == "" {
 		return
 	}
+	// Apply a listing that finished while the dialog had the UI thread.
+	// Otherwise dir is still empty, the job is not the folder on screen,
+	// and finishing it does not re-read that folder.
+	a.drain()
+	if !a.files.open {
+		return
+	}
+	if a.files.dir == "" {
+		a.files.pendingUpload = picked
+		return
+	}
 	a.enqueue(transfer.Location{Path: picked}, a.files.locPath(a.files.dir))
+}
+
+// flushPendingUpload queues an Upload that waited for the sheet's folder.
+// The completion hook then re-reads that folder, so the new file appears.
+func (a *App) flushPendingUpload() {
+	f := &a.files
+	if f.pendingUpload == "" || f.dir == "" || !f.open {
+		return
+	}
+	picked := f.pendingUpload
+	f.pendingUpload = ""
+	a.enqueue(transfer.Location{Path: picked}, f.locPath(f.dir))
 }
 
 func (a *App) filesDownload() {

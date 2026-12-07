@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -885,5 +887,83 @@ func TestFiles_NewFolderAppearsWhenViewingItsParent(t *testing.T) {
 	}
 	if !h.hasFileRow("kept") || !h.hasFileRow("freshdir") {
 		t.Fatal("the parent listing lost a folder")
+	}
+}
+
+// holdListing blocks the first ReadDir so a test can click Upload while the
+// sheet has not applied its folder yet. Later reads proceed.
+type holdListing struct {
+	inner transfer.Provider
+	gate  chan struct{}
+	once  sync.Once
+}
+
+func (h *holdListing) Endpoint(ctx context.Context, l transfer.Location) (transfer.Endpoint, error) {
+	ep, err := h.inner.Endpoint(ctx, l)
+	if err != nil {
+		return nil, err
+	}
+	return holdEndpoint{Endpoint: ep, hold: h}, nil
+}
+
+func (h *holdListing) Reset(l transfer.Location) { h.inner.Reset(l) }
+
+type holdEndpoint struct {
+	transfer.Endpoint
+	hold *holdListing
+}
+
+func (e holdEndpoint) FS() transport.FS { return holdFS{FS: e.Endpoint.FS(), hold: e.hold} }
+
+type holdFS struct {
+	transport.FS
+	hold *holdListing
+}
+
+func (f holdFS) ReadDir(name string) ([]fs.FileInfo, error) {
+	var wait bool
+	f.hold.once.Do(func() { wait = true })
+	if wait {
+		<-f.hold.gate
+	}
+	return f.FS.ReadDir(name)
+}
+
+// The Upload button is enabled while the first listing is still in flight.
+// The system file dialog then blocks the UI thread, so that listing cannot be
+// applied until the chosen path comes back. Queueing immediately used an empty
+// destination, which the completion hook does not treat as the folder on
+// screen, and the new file never appeared.
+func TestFiles_UploadButtonWhileListingRefreshesTheFolder(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "there.txt"), 8)
+	src := filepath.Join(t.TempDir(), "arrived.txt")
+	write(t, src, 16)
+	hold := &holdListing{
+		inner: homes{local: root, byHost: map[model.ID]string{}},
+		gate:  make(chan struct{}),
+	}
+	h := newHarness(t, harnessOpts{
+		files:    hold,
+		pickFile: func(string) (string, error) { return src, nil },
+	})
+	if _, err := h.app.Model.OpenLocal(""); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	h.clickFolder("~")
+	h.tt.Frame()
+	if !h.tt.HasText("Loading…") {
+		t.Fatalf("the sheet should still be listing; screen: %q", h.tt.Texts())
+	}
+	h.click("Upload")
+	close(hold.gate)
+	h.waitFileRow("there.txt")
+	h.waitFileRow("arrived.txt")
+	if !h.hasFileRow("there.txt") {
+		t.Fatal("the folder lost the files it already showed")
+	}
+	if h.tt.HasText("arrived.txt.tako-part") {
+		t.Fatal("the list shows the part file instead of the finished one")
 	}
 }
