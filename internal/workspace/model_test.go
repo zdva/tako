@@ -287,3 +287,142 @@ func TestExitedShellClosesTab(t *testing.T) {
 		t.Errorf("active = %d", b.Active)
 	}
 }
+
+func TestNewTab_SSHDoesNotFollowTheReportedFolder(t *testing.T) {
+	e := newEnv(t)
+	b, err := e.m.OpenHost(e.host("a"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitPane(t, b, 0)
+	feedOSC7(t, b.Tabs[0], "/var/my backups")
+	before := len(e.srv.Typed())
+	if err := e.m.AddTab(b); err != nil {
+		t.Fatal(err)
+	}
+	e.waitPane(t, b, 1)
+	if got := string(e.srv.Typed()[before:]); strings.Contains(got, "cd ") {
+		t.Fatalf("new tab followed the current folder: %q", got)
+	}
+	if b.Tabs[1].Dir() != "" {
+		t.Fatalf("new tab dir = %q, want the login directory", b.Tabs[1].Dir())
+	}
+}
+
+func TestDuplicateTab_SSHUsesTheReportedFolder(t *testing.T) {
+	e := newEnv(t)
+	b, err := e.m.OpenHost(e.host("a"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitPane(t, b, 0)
+	const dir = "/var/my backups"
+	feedOSC7(t, b.Tabs[0], dir)
+	if err := e.m.DuplicateTab(b); err != nil {
+		t.Fatal(err)
+	}
+	want := "cd '/var/my backups'\n"
+	e.waitFor(t, "cd into the reported folder", func() bool {
+		return strings.Contains(string(e.srv.Typed()), want)
+	})
+	if n := strings.Count(string(e.srv.Typed()), want); n != 1 {
+		t.Fatalf("cd count = %d, want 1", n)
+	}
+}
+
+func TestDuplicateTab_SSHWithoutAReportStaysAtTheLoginDirectory(t *testing.T) {
+	e := newEnv(t)
+	b, err := e.m.OpenHost(e.host("a"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitPane(t, b, 0)
+	if got := b.ActiveTab().Dir(); got != "" {
+		t.Fatalf("Dir() = %q without OSC 7", got)
+	}
+	if err := e.m.DuplicateTab(b); err != nil {
+		t.Fatal(err)
+	}
+	e.waitPane(t, b, 1)
+	if got := string(e.srv.Typed()); strings.Contains(got, "cd ") {
+		t.Fatalf("duplicate invented a directory: %q", got)
+	}
+}
+
+func TestDuplicateTab_SSHKeepsAKnownStartDirectory(t *testing.T) {
+	e := newEnv(t)
+	h := e.host("a")
+	const dir = "/srv/app"
+	if n := e.m.Restore(workspace.State{
+		Version: workspace.StateVersion,
+		Blocks: []workspace.BlockState{{
+			HostID: h.ID,
+			Name:   h.Name,
+			Tabs:   []workspace.TabState{{Dir: dir}},
+		}},
+	}); n != 1 {
+		t.Fatalf("restored %d blocks", n)
+	}
+	want := "cd '/srv/app'\n"
+	e.waitFor(t, "cd to the saved folder", func() bool {
+		return strings.Contains(string(e.srv.Typed()), want)
+	})
+	b := e.m.Blocks()[0]
+	if got := b.ActiveTab().Dir(); got != dir {
+		t.Fatalf("Dir() = %q", got)
+	}
+	if err := e.m.DuplicateTab(b); err != nil {
+		t.Fatal(err)
+	}
+	e.waitFor(t, "duplicate cd", func() bool {
+		return strings.Count(string(e.srv.Typed()), want) >= 2
+	})
+}
+
+func TestDuplicateTab_OSC7OverridesTheStartDirectory(t *testing.T) {
+	e := newEnv(t)
+	h := e.host("a")
+	if n := e.m.Restore(workspace.State{
+		Version: workspace.StateVersion,
+		Blocks: []workspace.BlockState{{
+			HostID: h.ID,
+			Name:   h.Name,
+			Tabs:   []workspace.TabState{{Dir: "/srv/app"}},
+		}},
+	}); n != 1 {
+		t.Fatalf("restored %d blocks", n)
+	}
+	e.waitFor(t, "cd to the saved folder", func() bool {
+		return strings.Contains(string(e.srv.Typed()), "cd '/srv/app'\n")
+	})
+	b := e.m.Blocks()[0]
+	feedOSC7(t, b.ActiveTab(), "/var/log")
+	if err := e.m.DuplicateTab(b); err != nil {
+		t.Fatal(err)
+	}
+	e.waitFor(t, "cd to the reported folder", func() bool {
+		return strings.Contains(string(e.srv.Typed()), "cd '/var/log'\n")
+	})
+	if n := strings.Count(string(e.srv.Typed()), "cd '/srv/app'\n"); n != 1 {
+		t.Fatalf("start directory was used %d times after OSC 7", n)
+	}
+}
+
+func (e *env) waitPane(t *testing.T, b *workspace.Block, i int) {
+	t.Helper()
+	e.waitFor(t, "pane", func() bool {
+		return i < len(b.Tabs) && b.Tabs[i].Pane != nil && b.Tabs[i].Pane.Connected()
+	})
+	// runStart types cd just after the shell attaches. A tab that must not
+	// cd has to be observed after that write would have arrived.
+	time.Sleep(200 * time.Millisecond)
+	e.pump()
+}
+
+func feedOSC7(t *testing.T, tab *workspace.Tab, dir string) {
+	t.Helper()
+	tab.Term.Feed([]byte("\x1b]7;file://localhost" + dir + "\x07"))
+	if got := tab.Dir(); got != dir {
+		t.Fatalf("Dir() = %q, want %q", got, dir)
+	}
+}

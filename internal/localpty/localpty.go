@@ -211,6 +211,27 @@ func (c *Conn) ClearScreen() {
 	}
 }
 
+// Cwd returns the working directory of the process once it has started,
+// when this system reports it and the directory still exists. ok is false
+// before the process starts and when the directory cannot be known.
+func (c *Conn) Cwd() (string, bool) {
+	c.mu.Lock()
+	p := c.proc
+	c.mu.Unlock()
+	if p == nil {
+		return "", false
+	}
+	dir, ok := p.Cwd()
+	if !ok || !filepath.IsAbs(dir) {
+		return "", false
+	}
+	fi, err := os.Stat(dir)
+	if err != nil || !fi.IsDir() {
+		return "", false
+	}
+	return dir, true
+}
+
 // Close hangs up the program, which is killed two seconds later if it is
 // still running. It is safe to call twice.
 func (c *Conn) Close() error {

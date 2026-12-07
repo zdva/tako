@@ -16,6 +16,9 @@ func (a *App) blockMenu(m *ui.Menu, b *workspace.Block) {
 	if m.Item(a.T(kMenuRename)).Chosen() {
 		a.startRename(b)
 	}
+	if menuKey(m.Item(a.T(kNewTab)), actNewTab).Chosen() {
+		a.newTab(b)
+	}
 	if m.Item(a.T(kMenuDuplicateTab)).Chosen() {
 		a.duplicateTab(b)
 	}
@@ -97,6 +100,13 @@ func (a *App) otherBlocks(b *workspace.Block) []*workspace.Block {
 	return out
 }
 
+func (a *App) newTab(b *workspace.Block) {
+	if err := a.d.Model.AddTab(b); err != nil {
+		a.toast(a.T(kErrOpenLocal, err))
+	}
+	a.focusBlock(b)
+}
+
 func (a *App) duplicateTab(b *workspace.Block) {
 	if err := a.d.Model.DuplicateTab(b); err != nil {
 		a.toast(err.Error())
@@ -108,6 +118,9 @@ func (a *App) duplicateTab(b *workspace.Block) {
 // tabMenu is the menu of one tab chip. It reports whether Close was chosen;
 // the header closes the tab once all its chips are built.
 func (a *App) tabMenu(m *ui.Menu, b *workspace.Block, i int) (closeIt bool) {
+	if menuKey(m.Item(a.T(kNewTab)), actNewTab).Chosen() {
+		a.newTab(b)
+	}
 	if m.Item(a.T(kMenuDuplicateTab)).Chosen() {
 		a.d.Model.SetActive(b, i)
 		a.duplicateTab(b)

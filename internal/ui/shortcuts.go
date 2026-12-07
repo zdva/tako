@@ -242,10 +242,7 @@ func (a *App) do(act actID, arg int) { //nolint:gocyclo // one case per action
 			a.openLocal()
 			return
 		}
-		if err := m.AddTab(b); err != nil {
-			a.toast(a.T(kErrOpenLocal, err))
-		}
-		a.focusBlock(b)
+		a.newTab(b)
 	case actCloseTab:
 		if a.files.open {
 			if a.filesOnTop() {

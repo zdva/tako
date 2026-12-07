@@ -114,7 +114,6 @@ const (
 	kMenuMinimap          = "menu.minimap"
 	kMenuMoveTo           = "menu.moveto"
 	kMenuOpen             = "menu.open"
-	kMenuOpenDir          = "menu.opendir"
 	kMenuOpenNew          = "menu.opennew"
 	kMenuOpenTag          = "menu.opentag"
 	kMenuRename           = "menu.rename"
