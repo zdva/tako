@@ -135,7 +135,6 @@
   "menu.minimap": "Show minimap",
   "menu.moveto": "Move to…",
   "menu.open": "Open",
-  "menu.opendir": "Open this directory in a new tab",
   "menu.opennew": "Open in a new block",
   "menu.opentag": "Open all %d hosts",
   "menu.rename": "Rename…",

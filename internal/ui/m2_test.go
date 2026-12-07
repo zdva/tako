@@ -622,7 +622,7 @@ func TestMenus_BlockHeaderRenameAndMoveTo(t *testing.T) {
 	h.tt.RightClickAt(hx, hy)
 	h.tt.Frame()
 	menu := strings.Join(h.tt.Menu(), "|")
-	for _, want := range []string{"Rename…", "Duplicate tab", "Toggle sync", "Zoom block", "Move to…", "Close block"} {
+	for _, want := range []string{"Rename…", "New tab", "Duplicate tab", "Toggle sync", "Zoom block", "Move to…", "Close block"} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("block menu %q lacks %q", menu, want)
 		}
@@ -697,8 +697,11 @@ func TestMenus_TabAndTag(t *testing.T) {
 	}
 	h.tt.Frame()
 	menu = strings.Join(h.tt.Menu(), "|")
-	if !strings.Contains(menu, "Duplicate tab") || !strings.Contains(menu, "Close tab") {
+	if !strings.Contains(menu, "New tab") || !strings.Contains(menu, "Duplicate tab") || !strings.Contains(menu, "Close tab") {
 		t.Errorf("tab menu %q", menu)
+	}
+	if strings.Contains(menu, "Open this directory in a new tab") {
+		t.Errorf("tab menu still has the old directory item: %q", menu)
 	}
 	h.tt.CloseMenu()
 }

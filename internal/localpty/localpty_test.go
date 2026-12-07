@@ -5,6 +5,7 @@ package localpty_test
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -144,6 +145,56 @@ func TestConn_RunsInDirWithTheTerminalsEnvironmentAndSize(t *testing.T) {
 	if !strings.Contains(got, dir) && (resolved == "" || !strings.Contains(got, resolved)) {
 		t.Errorf("not run in %s: %q", dir, got)
 	}
+}
+
+func TestConn_CwdFollowsTheProcess(t *testing.T) {
+	dir := t.TempDir()
+	next := t.TempDir()
+	c, err := localpty.Start(localpty.Options{Command: []string{"/bin/sh"}, Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if cwd, ok := c.Cwd(); ok {
+		t.Fatalf("cwd %q before the process started", cwd)
+	}
+	read(c) // drain output so the shell is not stuck writing its prompt
+	if err := c.ResizePixels(80, 24, 8, 16); err != nil {
+		t.Fatal(err)
+	}
+	waitCwd(t, c, dir)
+	if _, err := c.Write([]byte("cd " + quotePath(next) + "\r")); err != nil {
+		t.Fatal(err)
+	}
+	waitCwd(t, c, next)
+}
+
+func waitCwd(t *testing.T, c *localpty.Conn, want string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	var last string
+	var ok bool
+	for time.Now().Before(deadline) {
+		last, ok = c.Cwd()
+		if ok && sameDir(last, want) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("cwd = %q (ok %v), want %q", last, ok, want)
+}
+
+func sameDir(a, b string) bool {
+	ar, errA := filepath.EvalSymlinks(a)
+	br, errB := filepath.EvalSymlinks(b)
+	if errA != nil || errB != nil {
+		return filepath.Clean(a) == filepath.Clean(b)
+	}
+	return ar == br
+}
+
+func quotePath(p string) string {
+	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
 }
 
 func TestConn_StartsAt80x24WithoutASize(t *testing.T) {

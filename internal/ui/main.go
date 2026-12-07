@@ -102,10 +102,7 @@ func (a *App) blockHeader(c *ui.Context, b *workspace.Block, link session.StateC
 			}
 		})
 		if a.iconButton(c, iconPlus, a.T(kNewTab), 22).Key("tab-new").Shrink(0).Clicked() {
-			if err := a.d.Model.AddTab(b); err != nil {
-				a.toast(a.T(kErrOpenLocal, err))
-			}
-			a.focusBlock(b)
+			a.newTab(b)
 		}
 		a.syncChip(c, b)
 		more := a.iconButton(c, iconMore, a.T(kMoreActions), 24).Key("block-more").Shrink(0)

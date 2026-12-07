@@ -158,6 +158,27 @@ func (t *Tab) Dir() string {
 	return nativeReportedDir(d)
 }
 
+// shellDir is the directory a duplicated shell should start in.
+// The shell's own report (OSC 7) wins. Otherwise a local process's working
+// directory is used, which stays correct after cd on systems that expose
+// it. Otherwise the directory this tab started in is used. An empty result
+// is the machine default: a remote shell that never reported a folder, and
+// was not started in a known one, cannot be told from that default. Tako
+// does not type into the session to ask, and does not install a hook.
+func (t *Tab) shellDir() string {
+	if t.Term != nil {
+		if reported := nativeReportedDir(t.Term.Dir()); reported != "" {
+			return reported
+		}
+	}
+	if t.local != nil {
+		if cwd, ok := t.local.Cwd(); ok {
+			return cwd
+		}
+	}
+	return nativeReportedDir(t.startDir)
+}
+
 // nativeReportedDir turns an OSC 7 path into the local form. MyGo returns
 // the URL path, so a Windows shell's file://host/C:/Users/me arrives as
 // "/C:/Users/me".
@@ -432,13 +453,12 @@ func (m *Model) release(b *Block) {
 	b.sess = nil
 }
 
-// AddTab opens another terminal on the block's machine and shows it.
+// AddTab opens another shell on the block's machine and shows it.
+// It starts in the machine's default directory, the same place as the
+// block's first tab: the local home directory, or the SSH login directory.
+// It does not follow the folder the current tab is in.
 func (m *Model) AddTab(b *Block) error {
-	dir := ""
-	if t := b.ActiveTab(); t != nil && b.Kind == KindLocal {
-		dir = t.Dir()
-	}
-	err := m.addTab(b, dir, "")
+	err := m.addTab(b, "", "")
 	if err == nil {
 		m.changed(true)
 	}
@@ -643,12 +663,14 @@ func (m *Model) SyncedCount() int {
 	return n
 }
 
-// DuplicateTab opens a new tab like the active one (same host, same
-// directory).
+// DuplicateTab opens another shell on the block's machine, in the active
+// tab's current directory, and shows it. The new shell is independent: it
+// does not copy scrollback, environment changes or a running program.
+// A caller that duplicates a tab which is not showing selects it first.
 func (m *Model) DuplicateTab(b *Block) error {
 	dir := ""
 	if t := b.ActiveTab(); t != nil {
-		dir = t.Dir()
+		dir = t.shellDir()
 	}
 	err := m.addTab(b, dir, "")
 	if err == nil {

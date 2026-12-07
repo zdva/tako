@@ -12,7 +12,7 @@ adds `⌥` or `⇧` as a second modifier, the other systems add `Alt`.
 | `⌘P` | `Ctrl+Shift+P` | Command palette |
 | `⌘B` | `Ctrl+Shift+B` | Show / hide the sidebar |
 | `⌘N` | `Ctrl+Shift+N` | Add host |
-| `⌘T` | `Ctrl+Shift+T` | New tab in the focused block (no block: a local terminal) |
+| `⌘T` | `Ctrl+Shift+T` | New tab in the focused block, at that machine's default directory (no block: a local terminal). Duplicate tab has no shortcut |
 | `⌘W` | `Ctrl+Shift+W` | Close the tab |
 | `⌘⇧W` | `Ctrl+Shift+Alt+W` | Close the block |
 | `⌘1…9` | `Ctrl+Shift+1…9` | Go to tab 1…9 |
@@ -44,4 +44,5 @@ same keys as `⌘⌥S` with Ctrl+Shift+Alt, so sync-all is on `A` elsewhere; and
 | Divider between blocks | drag | resize; snaps to ½, ⅓, ⅔ within 8 px, guide line shown |
 | Divider | drag with `⌥` held | no snapping |
 | Block header | double-click | zoom the block |
+| Block header or a tab chip | right-click | New tab and Duplicate tab, among the other actions. The header's ⋯ button opens the same menu as the header |
 | Anything with a menu | right-click | block header and tab, sidebar host, sidebar tag, minimap |

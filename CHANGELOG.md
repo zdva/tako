@@ -53,6 +53,14 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 ### Changed
 
+- New tab (+ and `⌘T`) opens a fresh shell at the machine default: local home,
+  or the SSH login directory, the same place as the block's first tab. It does
+  not follow the current folder. Duplicate tab opens an independent shell in
+  the current folder (OSC 7, else the local process's directory, else where
+  that tab started). A remote shell that never sends OSC 7 cannot be asked
+  without typing into the session, so Duplicate stays at the last directory
+  Tako chose, often home. The block header menu and the tab menu list both
+  actions. "Open this directory in a new tab" is no longer a separate item.
 - The repository homepage is a short guide (Chinese in `README.md`, English in
   `README.en.md`). Milestone write-ups and the acceptance tables moved to
   [docs/history/](docs/history/README.md). The documentation map is

@@ -1,7 +1,7 @@
 # Reporting the current folder (OSC 7)
 
 Tako never installs anything on a server. To open the transfer sheet in the
-folder you are in, and to open a new tab in the same folder, it listens for the
+folder you are in, and to duplicate a tab into that folder, it listens for the
 standard "current working directory" report, OSC 7:
 
     ESC ] 7 ; file://HOST/PATH BEL
@@ -29,6 +29,11 @@ Paths with spaces or non-ASCII characters should be percent-encoded in the URL
 (zsh and fish helpers do this; the bash line above does not, which is fine for
 ordinary paths).
 
-Check it works: open the transfer sheet (`Ctrl+Shift+Alt+T`); the source pane
-should show the folder your shell is in. With no report it shows the home
-folder.
+Check it works: duplicate the tab. The new shell should start in the folder
+you are in. With no report, a local shell still can (Tako reads the process's
+directory); a remote shell starts where that tab started, often your home
+directory. The transfer sheet (`Ctrl+Shift+Alt+T`) uses the same report and
+shows home when there is none.
+
+New tab is different: it always starts at the machine default (local home, or
+the SSH login directory) and does not follow the current folder.
