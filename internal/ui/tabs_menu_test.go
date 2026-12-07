@@ -125,7 +125,13 @@ func TestMenus_ChineseNamesNewAndDuplicate(t *testing.T) {
 	h.press("minimap")
 	h.tt.Frame()
 
-	rightClickTab(h, "shell 1")
+	// A local shell may set its own title (Windows PowerShell does). The
+	// chip's accessible name is that title, not the "shell 1" fallback.
+	tab := h.app.Model.Focused().ActiveTab()
+	if tab == nil {
+		t.Fatal("no tab")
+	}
+	rightClickTab(h, tab.Title())
 	assertChineseTabActions(t, h.tt.Menu())
 }
 
