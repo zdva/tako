@@ -59,38 +59,17 @@ type Text struct {
 // OpenText reads path from ep when it is UTF-8 text no larger than limit.
 // A non-positive limit means [MaxOpenBytes]. A directory, a file over the
 // limit, a NUL and any byte sequence that is not valid UTF-8 are refused
-// before a buffer is built from Data.
+// before a buffer is built from Data. Bytes that are not text are still
+// available from [ReadFile].
 func OpenText(ctx context.Context, ep transfer.Endpoint, path string, limit int64) (Text, error) {
-	if limit <= 0 {
-		limit = MaxOpenBytes
-	}
-	if err := context.Cause(ctx); err != nil {
-		return Text{}, fmt.Errorf("opening %s: %w", path, err)
-	}
-	sys := ep.FS()
-	info, err := sys.Stat(path)
+	c, err := ReadFile(ctx, ep, path, limit)
 	if err != nil {
-		return Text{}, fmt.Errorf("opening %s: %w", path, err)
+		return Text{}, err
 	}
-	if info.IsDir() {
-		return Text{}, fmt.Errorf("opening %s: %w", path, errNotFile)
-	}
-	if info.Size() > limit {
-		return Text{}, fmt.Errorf("opening %s: %w", path, ErrTooLarge)
-	}
-	f, err := sys.Open(path)
-	if err != nil {
-		return Text{}, fmt.Errorf("opening %s: %w", path, err)
-	}
-	defer func() { _ = f.Close() }()
-	data, err := readLimit(f, limit)
-	if err != nil {
-		return Text{}, fmt.Errorf("opening %s: %w", path, err)
-	}
-	if bytesBinary(data) {
+	if bytesBinary(c.Data) {
 		return Text{}, fmt.Errorf("opening %s: %w", path, ErrBinary)
 	}
-	return Text{Data: string(data), Hash: sum(data)}, nil
+	return Text{Data: string(c.Data), Hash: c.Hash}, nil
 }
 
 var errNotFile = errors.New("not a file")

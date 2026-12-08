@@ -256,9 +256,11 @@ func (a *App) Build(c *ui.Context) {
 			})
 		})
 		a.sheet.build(c, a)
-		a.paletteView(c)
 		a.settingsView(c)
 		a.filesSheet(c)
+		// The palette is after the file sheet so ⌘P while editing lands on top
+		// of the editor, not under it.
+		a.paletteView(c)
 		a.transferSheet(c)
 		a.promptView(c)
 		a.deleteView(c)

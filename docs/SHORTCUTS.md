@@ -27,6 +27,28 @@ adds `⌥` or `⇧` as a second modifier, the other systems add `Alt`.
 | `⌘,` | `Ctrl+Shift+,` | Settings |
 | `⌘⇧↵` | `Ctrl+Shift+↵` | Zoom the focused block to the whole area, and back (not in the design table) |
 
+While a text file is open in the file manager, terminal search is not registered, so it does not run on the editor's find chord. On macOS that chord is `⌘F`. On Linux and Windows the editor's find is `Ctrl+F` and terminal search is `Ctrl+Shift+F`; both stay unused for the terminal until the text file is closed. Save in the editor is `⌘S` on macOS and `Ctrl+S` elsewhere.
+
+The palette (`⌘P`), block sync (`⌘⌥S`), the minimap (`⌘⌥G`) and the file manager (`⌘⌥E`) still run while the editor has the keyboard. A chord the editor itself uses is left to the editor then, so it is not also an app action. That includes extra cursors (`⌘⌥↑` / `⌘⌥↓`), and `⌘1…9` while they are the second key of a fold chord (`⌘K` then `⌘1…9`).
+
+## File editor
+
+These are the editor's own keys, from MyGo, on top of the table above. macOS follows Zed; Linux and Windows follow Visual Studio Code. Soft wrap is `⌥Z` / `Alt+Z` on every system (the status bar toggles it too), so the editor's `⌘K Z` chord is not used for wrap.
+
+| macOS | Linux / Windows | Action |
+|---|---|---|
+| `⌘F` | `Ctrl+F` | Find in the file |
+| `⌘⌥F`, `⌘⇧H` | `Ctrl+H` | Find and replace |
+| `⌘G` / `⌘⇧G` | `F3` / `Shift+F3` | Next / previous match |
+| `⌃G` | `Ctrl+G` | Go to line |
+| `⌘/` | `Ctrl+/` | Toggle line comment |
+| `⌘]` / `⌘[` | `Ctrl+]` / `Ctrl+[` | Indent / outdent |
+| `⌘⌥[` / `⌘⌥]` | `Ctrl+Shift+[` / `Ctrl+Shift+]` | Fold / unfold at the cursor |
+| `⌘K` then `⌘0` | `Ctrl+K` then `Ctrl+0` | Fold all |
+| `⌘⌥↑` / `⌘⌥↓` | `Ctrl+Alt+↑` / `Ctrl+Alt+↓` | Add a cursor above / below |
+| `⌘⇧\` | `Ctrl+Shift+\` | Move to the matching bracket |
+| `⌥Z` | `Alt+Z` | Toggle soft wrap |
+
 Two of the macOS combinations have no direct equivalent: `⌘⌥⇧S` would be the
 same keys as `⌘⌥S` with Ctrl+Shift+Alt, so sync-all is on `A` elsewhere; and
 `⌘⇧T` would be new-tab plus Shift, so transfer is on Alt.

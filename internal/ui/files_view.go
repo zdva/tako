@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/zdva/tako/internal/model"
 	"github.com/zdva/tako/internal/transfer"
@@ -260,24 +259,7 @@ func (a *App) filesEditor(c *ui.Context) {
 	ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 		a.editorTabs(c)
 		ui.Divider(c)
-		t := a.files.tab()
-		switch {
-		case t == nil:
-			ui.Box(c).Grow(1).Center().Children(func() {
-				a.caption(c, a.T(kFilesHint))
-			})
-		case t.ed.Buffer == nil:
-			ui.Box(c).Grow(1).Center().Children(func() {
-				a.caption(c, a.T(kXferLoading))
-			})
-		default:
-			t.ed.SoftWrap = true
-			view := editor.View(c, &t.ed).Grow(1).MinHeight(0).MinWidth(0)
-			if t.wantFocus {
-				t.wantFocus = false
-				view.Focus()
-			}
-		}
+		a.editorPane(c)
 	})
 }
 

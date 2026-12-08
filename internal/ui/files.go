@@ -68,11 +68,37 @@ type filesUI struct {
 	pendingUpload string
 }
 
+// editKind is what a file tab shows.
+type editKind uint8
+
+const (
+	editPending editKind = iota
+	editText
+	editImage
+	editBinary
+)
+
 // editTab is one file open in the sheet. It is not a workspace tab.
 type editTab struct {
 	path, base, hash string
+	kind             editKind
+	size             int64
+	readOnly         bool
+	mime             string
 	ed               editor.State
 	wantFocus        bool
+
+	// langPinned keeps a language the user chose. pinned is that language,
+	// nil for plain text.
+	langPinned bool
+	pinned     *editor.Language
+	indent     editor.IndentStyle
+	tabSize    int
+	wrap       bool
+
+	image      ui.ImageSource
+	imgW, imgH int
+	imgZoom    float32 // 0 fits the picture to the pane
 }
 
 // filesPrompt asks for a folder or a new name.
@@ -567,7 +593,7 @@ func (a *App) loadEditor(tab *editTab) {
 	go func() {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
-		text, err := a.readText(ctx, loc, path)
+		content, err := a.readContent(ctx, loc, path)
 		a.Post(func() {
 			if !a.stillTab(tab) {
 				return
@@ -577,42 +603,28 @@ func (a *App) loadEditor(tab *editTab) {
 				a.dropEditor(path)
 				return
 			}
-			a.installText(tab, text)
+			a.files.notice = ""
+			a.installContent(tab, content)
 		})
 	}()
 }
 
-func (a *App) installText(tab *editTab, text files.Text) {
-	if tab.ed.Buffer == nil {
-		buf := editor.NewBuffer(text.Data)
-		buf.SetLanguage(editor.LanguageFor(tab.base))
-		tab.ed.Buffer = buf
-		tab.ed.Label = tab.base
-		tab.wantFocus = true
-	} else {
-		tab.ed.Buffer.SetLanguage(editor.LanguageFor(tab.base))
-		tab.ed.Buffer.Reset(text.Data)
-	}
-	tab.hash = text.Hash
-	a.files.conflict = nil
-}
-
-func (a *App) readText(ctx context.Context, loc transfer.Location, path string) (files.Text, error) {
-	read := func(ep transfer.Endpoint) (files.Text, error) {
-		return files.OpenText(ctx, ep, path, files.MaxOpenBytes)
+func (a *App) readContent(ctx context.Context, loc transfer.Location, path string) (files.Content, error) {
+	read := func(ep transfer.Endpoint) (files.Content, error) {
+		return files.ReadFile(ctx, ep, path, files.MaxOpenBytes)
 	}
 	ep, err := endpointRetry(ctx, a.d.Files, loc)
 	if err != nil {
-		return files.Text{}, err
+		return files.Content{}, err
 	}
-	text, err := read(ep)
-	if err == nil || ctx.Err() != nil || errors.Is(err, files.ErrBinary) || errors.Is(err, files.ErrTooLarge) {
-		return text, err
+	content, err := read(ep)
+	if err == nil || ctx.Err() != nil || errors.Is(err, files.ErrTooLarge) {
+		return content, err
 	}
 	a.d.Files.Reset(loc)
 	ep, err2 := a.d.Files.Endpoint(ctx, loc)
 	if err2 != nil {
-		return files.Text{}, err
+		return files.Content{}, err
 	}
 	return read(ep)
 }
@@ -626,12 +638,23 @@ func (a *App) stillTab(t *editTab) bool {
 
 func (a *App) editorFocused() bool {
 	t := a.files.tab()
-	return t != nil && t.ed.Focused()
+	return t != nil && t.kind == editText && t.ed.Focused()
+}
+
+// editorKeepsFind reports a text buffer the editor's find chord belongs to,
+// including while the find field itself has the keyboard.
+func (a *App) editorKeepsFind() bool {
+	t := a.files.tab()
+	return t != nil && t.kind == editText && t.ed.Buffer != nil
 }
 
 func (a *App) saveActiveEditor() {
 	t := a.files.tab()
-	if t == nil || t.ed.Buffer == nil {
+	if t == nil || t.kind != editText || t.ed.Buffer == nil {
+		return
+	}
+	if t.readOnly {
+		a.toast(a.T(kEditorReadOnly))
 		return
 	}
 	a.saveEditor(t, t.hash)
@@ -780,22 +803,23 @@ func (a *App) filesKeys(c *ui.Context) {
 	a.filesSheetKeys(c)
 }
 
-// filesSheetKeys is the shortcut table for the open file sheet. Find is left
-// unregistered so the editor keeps it. Close-tab closes the editor tab.
+// filesSheetKeys is the shortcut table for the open file sheet. Save is
+// ⌘S / Ctrl+S. Terminal search is left unregistered while a text buffer is
+// open, so the editor keeps find. Other app chords still run, except keys
+// the focused editor uses itself.
 func (a *App) filesSheetKeys(c *ui.Context) {
-	if a.editorFocused() && c.Shortcut(ui.Cmd, ui.KeyS) {
+	if a.editorKeepsFind() && c.Shortcut(ui.Cmd, ui.KeyS) {
 		a.saveActiveEditor()
 	}
-	if s, ok := shortcutFor(actCloseTab); ok {
-		k, _ := s.keyOf()
-		if c.Shortcut(s.mods(), k) && a.files.tab() != nil {
-			a.requestCloseEditor(a.files.active)
+	focused := a.editorFocused()
+	text := a.editorKeepsFind()
+	for _, s := range shortcutTable {
+		if a.skipEditorShortcut(text, focused, s) {
+			continue
 		}
-	}
-	if s, ok := shortcutFor(actFiles); ok {
 		k, _ := s.keyOf()
 		if c.Shortcut(s.mods(), k) {
-			a.requestCloseFiles()
+			a.do(s.act, s.arg)
 		}
 	}
 }
