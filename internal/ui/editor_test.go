@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -136,8 +137,8 @@ func TestFiles_EditorShowsLanguageFindAndStatus(t *testing.T) {
 	if !h.tt.HasText("Aa") || !h.tt.HasText(".*") {
 		t.Fatalf("find options missing; screen: %q", h.tt.Texts())
 	}
-	h.shot("editor-find")
 	h.click("Replace")
+	h.shot("editor-find")
 	h.typeInto("Replace", "FMT")
 	h.click("Replace All")
 	h.waitFor("replaced", func() bool {
@@ -148,7 +149,7 @@ func TestFiles_EditorShowsLanguageFindAndStatus(t *testing.T) {
 
 func TestFiles_EditorOpensImagesAndBinary(t *testing.T) {
 	dir := t.TempDir()
-	writePNG(t, filepath.Join(dir, "dot.png"), 8, 4)
+	writePNG(t, filepath.Join(dir, "dot.png"), 480, 200)
 	svg := `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"><rect width="40" height="20" fill="#3366cc"/></svg>`
 	writeText(t, filepath.Join(dir, "mark.svg"), svg)
 	if err := os.WriteFile(filepath.Join(dir, "bad.bin"), []byte{'a', 0, 'b'}, 0o644); err != nil {
@@ -158,7 +159,7 @@ func TestFiles_EditorOpensImagesAndBinary(t *testing.T) {
 	h.waitText("dot.png")
 
 	h.doubleClick("dot.png")
-	h.waitText("8×4")
+	h.waitText("480×200")
 	h.waitText("image/png")
 	h.waitText("View only")
 	if _, ok := h.tt.AccessByRole(ui.RoleTextField, "dot.png"); ok {
@@ -260,12 +261,7 @@ func (h *harness) waitEditor(name string) {
 
 func (h *harness) hasExact(s string) bool {
 	h.t.Helper()
-	for _, text := range h.tt.Texts() {
-		if text == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(h.tt.Texts(), s)
 }
 
 // gutterInk reports a dark current-line number in the gutter. Other numbers
@@ -299,7 +295,17 @@ func writeText(t *testing.T, path, body string) {
 func writePNG(t *testing.T, path string, w, h int) {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	img.Set(0, 0, color.NRGBA{R: 200, G: 32, B: 32, A: 255})
+	for y := range h {
+		for x := range w {
+			img.Set(x, y, color.NRGBA{R: uint8(40 + x*180/max(w, 1)), G: uint8(80 + y*120/max(h, 1)), B: 180, A: 255})
+		}
+	}
+	// A solid mark so the preview reads as a picture, not a single pixel.
+	for y := h / 4; y < h*3/4; y++ {
+		for x := w / 4; x < w/2; x++ {
+			img.Set(x, y, color.NRGBA{R: 220, G: 48, B: 48, A: 255})
+		}
+	}
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatal(err)
