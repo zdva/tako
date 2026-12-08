@@ -13,6 +13,13 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 ### Added
 
+- The file editor shows line numbers and the current line, highlights the
+  language of the file (and a language chosen from the status bar), and
+  has find and replace, go to line, folding, extra cursors, comments and
+  indent from the editor's own keys. Soft wrap is a toggle. A status bar
+  under the editor shows the caret, the line ending and the indentation.
+  Pictures (png, jpeg, gif, webp, svg) open as a preview; a binary or
+  non-UTF-8 file stays in the tab with its size and type, and is not edited.
 - Local shells run in a pseudo-terminal Tako owns, and they take part in
   synchronized input. The 0.1.0 note that local terminals used MyGo's built-in
   PTY   describes that version.

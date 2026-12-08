@@ -425,3 +425,30 @@ const (
 	kFilesCloseTab      = "files.closetab"
 	kFilesEditTab       = "files.edittab"
 )
+
+// File editor.
+const (
+	kEditorActual     = "editor.actual"
+	kEditorBinary     = "editor.binary"
+	kEditorCR         = "editor.cr"
+	kEditorCRLF       = "editor.crlf"
+	kEditorCursor     = "editor.cursor"
+	kEditorDim        = "editor.dim"
+	kEditorFit        = "editor.fit"
+	kEditorLanguage   = "editor.language"
+	kEditorLF         = "editor.lf"
+	kEditorPlain      = "editor.plain"
+	kEditorReadOnly   = "editor.readonly"
+	kEditorSelected   = "editor.selected"
+	kEditorSelections = "editor.selections"
+	kEditorSize       = "editor.size"
+	kEditorSpaces     = "editor.spaces"
+	kEditorTabs       = "editor.tabs"
+	kEditorType       = "editor.type"
+	kEditorViewOnly   = "editor.viewonly"
+	kEditorWrapOff    = "editor.wrap.off"
+	kEditorWrapOn     = "editor.wrap.on"
+	kEditorZoom       = "editor.zoom"
+	kEditorZoomIn     = "editor.zoomin"
+	kEditorZoomOut    = "editor.zoomout"
+)

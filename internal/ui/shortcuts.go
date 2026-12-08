@@ -210,8 +210,10 @@ func (a *App) shortcuts(c *ui.Context) {
 	}
 	for _, s := range shortcutTable {
 		// The editor's find is the same chord as terminal search on macOS.
-		// Leaving it unregistered lets the focused editor take it.
-		if a.files.open && a.editorFocused() && s.act == actFind {
+		// Leaving it unregistered while a text buffer is open lets the
+		// editor take it. The sheet registers the same table itself,
+		// because this call is outside the dialog.
+		if a.files.open && a.editorKeepsFind() && s.act == actFind {
 			continue
 		}
 		k, _ := s.keyOf()
