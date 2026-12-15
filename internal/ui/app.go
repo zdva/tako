@@ -103,6 +103,21 @@ type App struct {
 	sidebarCollapsed bool
 	filter           string
 	collapsedGroups  map[string]bool
+	// groupBy is settings.GroupTag, GroupFlat or GroupRecent.
+	groupBy     string
+	tagFilter   []string
+	tagMatchAll bool
+	// selected is the sidebar multi-selection. batching is true once the
+	// user cmd- or shift-clicks, which is what shows the batch bar.
+	selected     map[model.ID]bool
+	selectAnchor model.ID
+	batching     bool
+	batchTag     string
+	visibleOrder []model.ID
+	// tagSync names tags whose open terminals share input. It starts empty.
+	tagSync map[string]bool
+	recent  []model.ID
+	tagView *tagView
 
 	sheet    hostSheet
 	palette  paletteState
@@ -145,7 +160,11 @@ type App struct {
 
 // New returns the window's state.
 func New(d Deps) *App {
-	a := &App{d: d, collapsedGroups: map[string]bool{}}
+	a := &App{
+		d: d, collapsedGroups: map[string]bool{}, selected: map[model.ID]bool{},
+		tagSync: map[string]bool{}, groupBy: settings.GroupTag,
+	}
+	a.loadSidebar()
 	a.sheet.init(a)
 	a.mm.menuIdx, a.mm.hover = -1, -1
 	v := d.Settings.Values()

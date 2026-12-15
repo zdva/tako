@@ -1,7 +1,6 @@
 package hostlib
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -40,8 +39,10 @@ type file struct {
 }
 
 // Group is the hosts under one tag, in the order the sidebar shows them.
+// A host that carries several tags is a member of each of those groups.
 type Group struct {
 	// Tag is the group's tag; its Name is Untagged for hosts without tags.
+	// In a flat or recent listing the tag is the zero value and there is one group.
 	Tag   model.Tag
 	Hosts []model.Host
 }
@@ -72,7 +73,13 @@ func Open(doc store.Doc, sec secrets.Store, onSaveErr func(error)) (*Library, er
 	default:
 		l.hosts, l.tags = f.Hosts, f.Tags
 	}
+	folded := l.foldLoaded()
 	l.saver = store.NewSaver(300*time.Millisecond, l.save, onSaveErr)
+	if folded {
+		// Case-only duplicates ("Prod" and "prod") become one tag. The file
+		// is rewritten once; a library that was already canonical is not.
+		l.saver.Request()
+	}
 	return l, nil
 }
 
@@ -166,6 +173,7 @@ func (l *Library) Add(h model.Host) (model.Host, error) {
 		l.mu.Unlock()
 		return model.Host{}, fmt.Errorf("adding host: id %s already exists", h.ID)
 	}
+	l.canonicalizeLocked(&h)
 	l.hosts = append(l.hosts, h)
 	l.ensureTagsLocked(h.Tags)
 	l.mu.Unlock()
@@ -193,6 +201,7 @@ func (l *Library) Update(h model.Host) error {
 		l.mu.Unlock()
 		return fmt.Errorf("updating host: %w", err)
 	}
+	l.canonicalizeLocked(&h)
 	old := l.hosts[i]
 	l.hosts[i] = h
 	l.ensureTagsLocked(h.Tags)
@@ -302,22 +311,26 @@ func (l *Library) Tags() []model.Tag {
 	return slices.Clone(l.tags)
 }
 
-// TagColor returns the color of a tag, or "" for an unknown one.
+// TagColor returns the color of a tag, or "" for an unknown one. Matching
+// ignores case.
 func (l *Library) TagColor(name string) string {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
-	for _, t := range l.tags {
-		if t.Name == name {
-			return t.Color
-		}
+	if i := tagIndex(l.tags, name); i >= 0 {
+		return l.tags[i].Color
 	}
 	return ""
 }
 
-// SetTagColor changes a tag's color, creating the tag when needed.
+// SetTagColor changes a tag's color, creating the tag when needed. A name
+// that matches an existing tag ignoring case updates that tag.
 func (l *Library) SetTagColor(name, color string) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return
+	}
 	l.mu.Lock()
-	i := slices.IndexFunc(l.tags, func(t model.Tag) bool { return t.Name == name })
+	i := tagIndex(l.tags, name)
 	if i < 0 {
 		l.tags = append(l.tags, model.Tag{Name: name, Color: color})
 	} else {
@@ -327,44 +340,11 @@ func (l *Library) SetTagColor(name, color string) {
 	l.changed()
 }
 
-// Groups returns the hosts grouped by their first tag. Groups follow tag
-// creation order; hosts without tags come last under [Untagged]. The optional
-// filter is applied as [Search] does.
+// Groups returns hosts grouped by every tag they carry. Groups follow tag
+// creation order; hosts without tags come last under [Untagged]. A host with
+// several tags is listed under each of them. filter is applied as [Search] does.
 func (l *Library) Groups(filter string) []Group {
-	hosts := l.Search(filter)
-	l.mu.RLock()
-	defer l.mu.RUnlock()
-	index := map[string]int{}
-	var groups []Group
-	for _, tag := range l.tags {
-		index[tag.Name] = len(groups)
-		groups = append(groups, Group{Tag: tag})
-	}
-	for _, h := range hosts {
-		key := Untagged
-		if len(h.Tags) > 0 {
-			key = h.Tags[0]
-		}
-		gi, ok := index[key]
-		if !ok {
-			gi = len(groups)
-			index[key] = gi
-			groups = append(groups, Group{Tag: model.Tag{Name: key}})
-		}
-		groups[gi].Hosts = append(groups[gi].Hosts, h)
-	}
-	groups = slices.DeleteFunc(groups, func(g Group) bool { return len(g.Hosts) == 0 })
-	slices.SortStableFunc(groups, func(a, b Group) int {
-		return cmp.Compare(boolInt(a.Tag.Name == Untagged), boolInt(b.Tag.Name == Untagged))
-	})
-	return groups
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
+	return l.Arrange(Query{Text: filter})
 }
 
 // Search returns the hosts matching query. Every whitespace-separated term
@@ -413,7 +393,7 @@ func (l *Library) checkNameLocked(h model.Host) error {
 
 func (l *Library) ensureTagsLocked(names []string) {
 	for _, name := range names {
-		if slices.ContainsFunc(l.tags, func(t model.Tag) bool { return t.Name == name }) {
+		if tagIndex(l.tags, name) >= 0 {
 			continue
 		}
 		color := tagPalette[len(l.tags)%len(tagPalette)]

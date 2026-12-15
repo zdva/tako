@@ -5,7 +5,7 @@ defines a handoff format for a replacement SVG set.
 
 ## Inventory
 
-There are 34 distinct hand-drawn UI SVG glyphs in `internal/ui/icons.go`: 30
+There are 35 distinct hand-drawn UI SVG glyphs in `internal/ui/icons.go`: 31
 general interface symbols, of which `iconTerminal` is shared as the local-host
 mark, plus 4 additional host-system marks (`iconLinux`, `iconWindows`,
 `iconApple`, `iconServer`). UI SVGs use a `24 × 24` viewBox.
@@ -43,6 +43,7 @@ are filled silhouettes whose foreground and tile colors are chosen by the UI.
 | `iconFile` | `file.svg` | File rows in transfer browser |
 | `iconChip` | `chip.svg` | CPU/GPU/system information and monitor panels |
 | `iconCheck` | `check.svg` | Successful connection test; About navigation |
+| `iconTag` | `tag.svg` | Tags page in settings |
 | `iconAlert` | `alert.svg` | Error, warning, or disconnected feedback |
 | `iconMaximize` | `maximize.svg` | Fill the stage with the file panel |
 | `iconRestore` | `restore.svg` | Return the file panel to its split size |
@@ -78,7 +79,7 @@ contain its own colored tile.
 |---|---|---|
 | Window chrome, sidebar, palette | `chrome.go`, `sidebar.go`, `palette.go` | Sidebar, minimap, transfer, search, plus, settings, terminal, chevrons |
 | Blocks, tabs, connection feedback | `main.go`, `hostsheet.go` | Plus, close, more, sync, alert, refresh, check, eye |
-| Settings navigation | `settingsview.go` | Settings, terminal, link, chip, transfer, folder, check |
+| Settings navigation | `settingsview.go` | Settings, tag, terminal, link, chip, transfer, folder, check |
 | Minimap | `minimap.go` | Grip |
 | Transfer browser and queue | `transfer.go` | Transfer, close, swap, up, down, pause, play, folder, file |
 | File panel | `files_view.go` | Folder, close, maximize, restore, up |

@@ -9,6 +9,7 @@ import (
 	"github.com/zdva/tako/internal/hostlib"
 	"github.com/zdva/tako/internal/model"
 	"github.com/zdva/tako/internal/session"
+	"github.com/zdva/tako/internal/settings"
 	"github.com/zdva/tako/internal/workspace"
 )
 
@@ -17,18 +18,31 @@ func (a *App) sidebar(c *ui.Context) {
 		BorderWidth(0).Children(func() {
 		a.brandRow(c)
 		a.filterRow(c)
-		groups := a.d.Library.Groups(a.filter)
+		a.groupModeRow(c)
+		a.matchRow(c)
+		a.tagChips(c)
+		groups := a.d.Library.Arrange(a.listQuery())
+		a.visibleOrder = visibleHostIDs(groups, a.groupBy, a.collapsedGroups)
 		scroll := ui.Scroll(c).Grow(1).Padding(0, 10)
 		scroll.Children(func() {
 			ui.Column(c).Gap(2).Children(func() {
-				if len(groups) == 0 && a.filter != "" {
+				if len(groups) == 0 && (a.filter != "" || len(a.tagFilter) > 0) {
 					ui.Text(c, a.T(kSidebarNoMatch)).FontSize(12).TextColor(a.tk.Text3).Padding(16, 8)
 				}
 				for _, g := range groups {
-					a.group(c, g)
+					if a.groupBy == settings.GroupTag {
+						a.group(c, g)
+						continue
+					}
+					for _, h := range g.Hosts {
+						a.hostRow(c, h, "list")
+					}
 				}
 			})
 		})
+		if a.batching && len(a.selected) > 0 {
+			a.batchBar(c)
+		}
 		a.sidebarFooter(c)
 	})
 	ui.Box(c).Width(1).Background(a.tk.Border)
@@ -77,28 +91,42 @@ func (a *App) group(c *ui.Context, g hostlib.Group) {
 	if key == hostlib.Untagged {
 		name = a.T(kUntagged)
 	}
-	head := ui.Row(c).Key("group:"+key).Height(26).Padding(0, 6).Gap(6).Cursor(ui.CursorPointer).
-		Focusable().Role(ui.RoleButton).Label(name)
-	head.ContextMenu(func(m *ui.Menu) { a.tagMenu(m, g, collapsed) })
-	head.Children(func() {
-		ic := iconChevronD
-		if collapsed {
-			ic = iconChevronR
-		}
-		ui.Icon(c, ic).FontSize(11).TextColor(a.tk.Text3)
-		dot(c, a.tagColor(key), 7)
-		ui.Text(c, name).FontSize(11.5).Bold().TextColor(a.tk.Text2)
-		ui.Spacer(c)
-		ui.Text(c, strconv.Itoa(len(g.Hosts))).FontSize(11).TextColor(a.tk.Text3)
-	})
-	if head.Clicked() {
-		a.collapsedGroups[key] = !collapsed
+	rowKey := key
+	if key == hostlib.Untagged {
+		rowKey = "untagged"
 	}
+	ui.Row(c).Height(26).Padding(0, 4).Gap(2).AlignItems(ui.Center).Children(func() {
+		head := ui.Row(c).Key("group:" + rowKey).Grow(1).MinWidth(0).Height(26).Gap(6).Cursor(ui.CursorPointer).
+			Focusable().Role(ui.RoleButton).Label(name)
+		if a.tagSync[key] {
+			head.Background(a.tk.AccentSoft).Radius(8)
+		}
+		head.ContextMenu(func(m *ui.Menu) { a.tagMenu(m, g, collapsed) })
+		head.Children(func() {
+			ic := iconChevronD
+			if collapsed {
+				ic = iconChevronR
+			}
+			ui.Icon(c, ic).FontSize(11).TextColor(a.tk.Text3)
+			dot(c, a.tagColor(key), 7)
+			ui.Text(c, name).FontSize(11.5).Bold().TextColor(a.tk.Text2).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			ui.Text(c, strconv.Itoa(len(g.Hosts))).FontSize(11).TextColor(a.tk.Text3)
+		})
+		if head.Clicked() {
+			a.collapsedGroups[key] = !collapsed
+			a.saveSidebar()
+		}
+		// The pill stays out of the way until there is something to sync, or
+		// until sync is on, when it has to stay obvious.
+		if a.showTagSync(key) {
+			a.tagSyncChip(c, key, name)
+		}
+	})
 	if collapsed {
 		return
 	}
 	for _, h := range g.Hosts {
-		a.hostRow(c, h)
+		a.hostRow(c, h, rowKey)
 	}
 }
 
@@ -140,13 +168,15 @@ func (a *App) statusColor(st hostState) (col ui.Color, label string) {
 	return a.tk.Text3, ""
 }
 
-func (a *App) hostRow(c *ui.Context, h model.Host) {
+func (a *App) hostRow(c *ui.Context, h model.Host, groupKey string) {
 	st := a.stateOf(h)
-	row := ui.Row(c).Key("host:"+string(h.ID)).Height(hostRowH).Padding(0, 8).Gap(9).Radius(10).Cursor(ui.CursorPointer).
+	row := ui.Row(c).Key("host:"+groupKey+":"+string(h.ID)).Height(hostRowH).Padding(0, 8).Gap(9).Radius(10).Cursor(ui.CursorPointer).
 		Focusable().Role(ui.RoleButton).Label(h.Name + ", " + h.Target())
 	switch {
 	case st.focused:
 		row.Background(a.tk.Surface).Border(1.5, a.tk.Accent)
+	case a.batching && a.selected[h.ID]:
+		row.Background(a.tk.AccentSoft).Border(1, a.tk.Accent)
 	case st.open:
 		row.Background(a.tk.Surface).Border(1, a.tk.Border)
 	}
@@ -160,7 +190,7 @@ func (a *App) hostRow(c *ui.Context, h model.Host) {
 		ui.Box(c).Children(func() { dot(c, col, 7) }).Label(label)
 	})
 	if row.Clicked() {
-		a.openHost(h, false)
+		a.activateHost(h, row.ClickModifiers()|a.heldMods)
 	}
 	row.ContextMenu(func(m *ui.Menu) { a.hostMenu(m, h, st) })
 }
@@ -188,6 +218,7 @@ func (a *App) hostMenu(m *ui.Menu, h model.Host, st hostState) {
 		a.openMonitor(h.ID)
 	}
 	m.Separator()
+	a.hostTagMenu(m, a.hostsForMenu(h))
 	if m.Item(a.T(kMenuEdit)).Chosen() {
 		a.openEditHost(h)
 	}
@@ -241,6 +272,11 @@ func (a *App) openHost(h model.Host, newBlock bool) {
 		a.toast(a.T(kErrOpenHost, h.Name, err))
 		return
 	}
+	if a.remember(h.ID) {
+		a.saveSidebar()
+	}
+	a.applyTagSync(b, h)
+	a.tagView = nil
 	a.focusBlock(b)
 }
 

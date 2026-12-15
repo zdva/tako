@@ -26,6 +26,7 @@ type ImportSummary struct {
 // Settings pages.
 const (
 	pageGeneral    = "general"
+	pageTags       = "tags"
 	pageTerminal   = "terminal"
 	pageConnection = "connection"
 	pageMonitor    = "monitor"
@@ -44,6 +45,8 @@ type settingsState struct {
 	colorsMsg, importMsg, exportMsg    string
 	importWarns                        []string
 	diagMsg                            string
+	// Tag manager editors. Only one is open at a time.
+	renaming, renameText, mergeFrom, confirmDelete string
 }
 
 // setPref changes the saved settings and shows the error if saving failed.
@@ -167,7 +170,7 @@ func (a *App) settingsView(c *ui.Context) {
 
 func (a *App) pageTitle(page string) string {
 	return a.T(map[string]string{
-		pageGeneral: kPageGeneral, pageTerminal: kPageTerminal, pageConnection: kPageConnection,
+		pageGeneral: kPageGeneral, pageTags: kPageTags, pageTerminal: kPageTerminal, pageConnection: kPageConnection,
 		pageMonitor: kSetMonitor, pageTransfer: kSetTransfer, pageData: kPageData, pageAbout: kPageAbout,
 	}[page])
 }
@@ -183,6 +186,7 @@ func (a *App) settingsNav(c *ui.Context) {
 				icon *ui.SVG
 			}{
 				{pageGeneral, iconSettings},
+				{pageTags, iconTag},
 				{pageTerminal, iconTerminal},
 				{pageConnection, iconLink},
 				{pageMonitor, iconChip},
@@ -202,6 +206,8 @@ func (a *App) settingsPage(c *ui.Context, page string) {
 	switch page {
 	case pageGeneral:
 		a.generalPage(c, v)
+	case pageTags:
+		a.tagsPage(c)
 	case pageTerminal:
 		a.terminalPage(c, v)
 	case pageConnection:

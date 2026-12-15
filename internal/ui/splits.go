@@ -68,7 +68,9 @@ func (a *App) main(c *ui.Context) {
 		}
 	}
 	area.Children(func() {
-		blocksIn(a.mainBlocks(c, blocks, place, zoomed, vp, instant, scrolls))
+		if !a.drawTagTabs(c, vp) {
+			blocksIn(a.mainBlocks(c, blocks, place, zoomed, vp, instant, scrolls))
+		}
 		a.minimap(c, vp)
 	})
 }

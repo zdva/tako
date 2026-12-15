@@ -57,20 +57,11 @@ func (a *App) paletteItems() []paletteItem {
 		})
 	}
 	if q != "" {
+		needle := strings.ToLower(strings.TrimPrefix(q, "#"))
 		for _, t := range a.d.Library.Tags() {
-			if !strings.Contains(strings.ToLower(t.Name), strings.ToLower(strings.TrimPrefix(q, "#"))) {
-				continue
+			if strings.Contains(strings.ToLower(t.Name), needle) {
+				items = append(items, a.tagActions(t)...)
 			}
-			members := a.d.Library.Search("#" + t.Name)
-			items = append(items, paletteItem{
-				section: a.T(kPalTags), title: t.Name, sub: a.T(kPalTagSub, len(members)),
-				hint: a.T(kPalOpenAll),
-				run: func() {
-					for _, h := range members {
-						a.openHost(h, true)
-					}
-				},
-			})
 		}
 	}
 	for _, cmd := range a.commands() {

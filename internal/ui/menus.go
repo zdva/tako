@@ -132,22 +132,25 @@ func (a *App) tabMenu(m *ui.Menu, b *workspace.Block, i int) (closeIt bool) {
 // tagMenu is the menu of a tag heading in the sidebar.
 func (a *App) tagMenu(m *ui.Menu, g hostlib.Group, collapsed bool) {
 	key := g.Tag.Name
-	if m.Item(a.T(kMenuOpenTag, len(g.Hosts))).Disabled(len(g.Hosts) == 0).Chosen() {
-		for _, h := range g.Hosts {
-			a.openHost(h, false)
+	title := key
+	if key == hostlib.Untagged {
+		title = a.T(kUntagged)
+	}
+	m.Submenu(a.T(kMenuOpenTag, len(g.Hosts)), func(sub *ui.Menu) {
+		if sub.Item(a.T(kMenuConnectTiles)).Disabled(len(g.Hosts) == 0).Chosen() {
+			a.connectHosts(g.Hosts, title, false)
 		}
-	}
-	open := a.openBlocksOf(g.Hosts)
-	allSynced := len(open) > 0
-	for _, b := range open {
-		allSynced = allSynced && b.Synced
-	}
+		if sub.Item(a.T(kMenuConnectTabs)).Disabled(len(g.Hosts) == 0).Chosen() {
+			a.connectHosts(g.Hosts, title, true)
+		}
+	})
+	on := a.tagSync[key]
 	label := a.T(kMenuSyncTag)
-	if allSynced {
+	if on {
 		label = a.T(kMenuUnsyncTag)
 	}
-	if m.Item(label).Disabled(len(open) == 0).Chosen() {
-		a.d.Model.SetSyncedMany(open, !allSynced)
+	if m.Item(label).Chosen() {
+		a.setTagSync(key, !on)
 	}
 	m.Separator()
 	toggle := a.T(kMenuCollapse)
@@ -156,6 +159,7 @@ func (a *App) tagMenu(m *ui.Menu, g hostlib.Group, collapsed bool) {
 	}
 	if m.Item(toggle).Chosen() {
 		a.collapsedGroups[key] = !collapsed
+		a.saveSidebar()
 	}
 }
 

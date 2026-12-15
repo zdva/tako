@@ -671,7 +671,7 @@ func TestMenus_TabAndTag(t *testing.T) {
 			t.Errorf("tag menu %q lacks %q", menu, want)
 		}
 	}
-	if err := h.tt.ChooseMenuItem("Open all 2 hosts"); err != nil {
+	if err := h.tt.ChooseMenuItem("Open all 2 hosts", "As tiled blocks"); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 { // both hosts are new: one key question each

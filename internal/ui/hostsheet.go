@@ -442,23 +442,23 @@ func (a *App) sheetBasics(c *ui.Context) {
 
 func (a *App) tagEditor(c *ui.Context) {
 	s := &a.sheet
-	ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-		for i, t := range s.tags {
-			ui.Row(c).Key("tag:"+t).Height(24).Padding(0, 4, 0, 9).Gap(3).Radius(12).Background(a.tk.Surface3).Children(func() {
-				dot(c, a.tagColor(t), 6)
-				ui.Text(c, t).FontSize(11.5).Bold()
-				if a.iconButton(c, iconClose, a.T(kRemoveTag, t), 16).Clicked() {
-					s.tags = slices.Delete(s.tags, i, i+1)
-				}
-			})
-		}
-		in := ui.TextInput(c, &s.newTag).Placeholder(a.T(kAddTag)).Label(a.T(kAddTag)).Width(110)
-		if in.Submitted() {
-			if t := strings.TrimSpace(s.newTag); t != "" && !slices.Contains(s.tags, t) {
-				s.tags = append(s.tags, t)
+	ui.Column(c).Gap(4).Children(func() {
+		ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
+			for i, t := range s.tags {
+				ui.Row(c).Key("tag:"+t).Height(24).Padding(0, 4, 0, 9).Gap(3).Radius(12).Background(a.tk.Surface3).Children(func() {
+					dot(c, a.tagColor(t), 6)
+					ui.Text(c, t).FontSize(11.5).Bold()
+					if a.iconButton(c, iconClose, a.T(kRemoveTag, t), 16).Clicked() {
+						s.tags = slices.Delete(s.tags, i, i+1)
+					}
+				})
 			}
-			s.newTag = ""
-		}
+			in := ui.TextInput(c, &s.newTag).Placeholder(a.T(kAddTag)).Label(a.T(kAddTag)).Width(110)
+			if in.Submitted() {
+				a.addSheetTag(s.newTag)
+			}
+		})
+		a.tagSuggestions(c)
 	})
 }
 

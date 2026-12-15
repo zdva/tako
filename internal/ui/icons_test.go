@@ -16,7 +16,7 @@ func TestIconsParseAndPaint(t *testing.T) {
 		iconMore, iconGrip, iconSidebar, iconMinimap, iconTerminal, iconSettings,
 		iconSync, iconTransfer, iconUp, iconDown, iconSwap, iconRefresh,
 		iconPause, iconPlay, iconEye, iconLock, iconLink, iconFolder, iconFile,
-		iconChip, iconCheck, iconAlert, iconMaximize, iconRestore,
+		iconChip, iconCheck, iconTag, iconAlert, iconMaximize, iconRestore,
 		iconLinux, iconWindows, iconApple, iconServer,
 	}
 	for i, ic := range icons {
@@ -43,7 +43,7 @@ func TestIconsUseSuppliedThemeColor(t *testing.T) {
 		iconMore, iconGrip, iconSidebar, iconMinimap, iconTerminal, iconSettings,
 		iconSync, iconTransfer, iconUp, iconDown, iconSwap, iconRefresh,
 		iconPause, iconPlay, iconEye, iconLock, iconLink, iconFolder, iconFile,
-		iconChip, iconCheck, iconAlert, iconMaximize, iconRestore,
+		iconChip, iconCheck, iconTag, iconAlert, iconMaximize, iconRestore,
 		iconLinux, iconWindows, iconApple, iconServer,
 	}
 	for i, ic := range icons {

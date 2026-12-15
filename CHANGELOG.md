@@ -13,6 +13,16 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 ### Added
 
+- Tags are a way to manage hosts. The sidebar filters by any or all selected
+  tags (including hosts with none), groups by tag, as a flat list, or by
+  recent use, and lists a host under every tag it carries. Groups remember
+  whether they are folded. Settings has a tag manager (rename, recolor,
+  merge, delete, reorder). Cmd-click and Shift-click select hosts to add or
+  remove a tag, and the tag field suggests existing tags. A tag connects as
+  tiled blocks or as tabs. Its sync control stays hidden until two of its
+  sessions are connected or sync is on, and is also in the tag menu and the
+  command palette. The palette filters by a tag and connects its hosts. "Prod" and
+  "prod" are the same tag.
 - The file editor shows line numbers and the current line, highlights the
   language of the file (and a language chosen from the status bar), and
   has find and replace, go to line, folding, extra cursors, comments and

@@ -15,9 +15,19 @@ to trust its fingerprint; a **changed** key is always refused.
 
 *Add host* (`Ctrl+Shift+N`, `⌘N` on macOS) takes name, tags, address, port,
 user, system, sign-in methods (password, key, SSH agent, keyboard-interactive),
-a jump-host chain and a proxy. Tags become groups in the sidebar. Right-click a
+a jump-host chain and a proxy. Tags are matched ignoring case, so "Prod" and
+"prod" are one tag. The sidebar can group hosts by tag (a host with several
+tags is listed under each), as one list, or by recent use. Filter chips above
+the list select tags, matching any or all of them, and include hosts with no
+tag. Cmd-click (Ctrl-click on Linux) and Shift-click select hosts for adding
+or removing a tag. Right-click a tag to connect its hosts as tiled blocks or
+as tabs, and to sync the terminals that are open. The sidebar shows that sync
+control once two of the tag's sessions are connected, or while sync is on;
+before that it lives in the tag's menu and in the command palette, and it is
+off until you turn it on. *Settings → Tags* renames, recolors, merges, deletes
+and reorders tags; rename, merge and delete apply to every host. Right-click a
 host, a tag, a block, a tab or the terminal for menus; `Ctrl+Shift+P` opens the
-palette.
+palette, which can filter by a tag or connect every host that carries it.
 
 ## Blocks, sync and the minimap
 
@@ -50,6 +60,7 @@ file manager join that queue.
 | Page | What it holds |
 |---|---|
 | General | Language (system, English, 简体中文), appearance (system, light, dark), compact blocks. Applied at once. |
+| Tags | Rename, recolor, merge, delete and reorder tags, with a host count on each. |
 | Terminal | Color scheme (Tako follows the appearance; Solarized Dark / Light, Dracula, Nord, One Dark, Gruvbox Dark, Tokyo Night; import an iTerm2 `.itermcolors`; right-click an imported scheme to remove it), font size, copy on select, keep text readable. Terminals recolor live. |
 | Connection | Keepalive interval for hosts that do not set their own. |
 | Monitoring | On / off, sample interval, amber and red thresholds. |
