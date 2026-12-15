@@ -17,6 +17,9 @@ func TestTags_FilterGroupingAndPalette(t *testing.T) {
 	h.addHost("gpu-01", "gpu", "prod")
 	h.addHost("loose")
 	h.tt.Frame()
+	if h.tt.HasText("Tag sync") || h.tt.HasText("Tag sync on") {
+		t.Fatal("tag sync is shown before any host is connected")
+	}
 	if got := countText(h, "gpu-01"); got != 2 {
 		t.Fatalf("gpu-01 is listed %d times, want it under both tags", got)
 	}
@@ -174,6 +177,9 @@ func TestTags_ConnectSyncAndTabs(t *testing.T) {
 	h.addHost("web-01", "prod")
 	h.addHost("web-02", "prod")
 	h.tt.Frame()
+	if h.tt.HasText("Tag sync") {
+		t.Fatal("tag sync is shown before the hosts are connected")
+	}
 	if err := h.tt.RightClick("prod"); err != nil {
 		t.Fatal(err)
 	}
@@ -188,12 +194,24 @@ func TestTags_ConnectSyncAndTabs(t *testing.T) {
 		h.tt.Frame()
 	}
 	h.waitFor("two blocks", func() bool { return h.connected(2) && len(h.app.Model.Blocks()) == 2 })
+	h.waitText("Tag sync")
 	h.shot("connect-tag")
 	h.click("Sync prod")
 	h.tt.Frame()
 	if h.app.Model.SyncedCount() != 2 || !h.tt.HasText("Tag sync on") {
 		t.Fatalf("tag sync count %d, screen %v", h.app.Model.SyncedCount(), h.tt.Texts())
 	}
+	h.press("palette")
+	h.waitText("Commands")
+	h.tt.Type("prod")
+	h.waitText("Stop syncing hosts tagged prod")
+	h.click("Stop syncing hosts tagged prod")
+	h.tt.Frame()
+	if h.app.Model.SyncedCount() != 0 || !h.tt.HasText("Tag sync") || h.tt.HasText("Tag sync on") {
+		t.Fatalf("palette did not turn tag sync off: count %d, screen %v", h.app.Model.SyncedCount(), h.tt.Texts())
+	}
+	h.click("Sync prod")
+	h.tt.Frame()
 
 	if err := h.tt.RightClick("prod"); err != nil {
 		t.Fatal(err)

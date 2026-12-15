@@ -144,17 +144,13 @@ func (a *App) tagMenu(m *ui.Menu, g hostlib.Group, collapsed bool) {
 			a.connectHosts(g.Hosts, title, true)
 		}
 	})
-	open := a.openBlocksOf(g.Hosts)
-	allSynced := len(open) > 0
-	for _, b := range open {
-		allSynced = allSynced && b.Synced
-	}
+	on := a.tagSync[key]
 	label := a.T(kMenuSyncTag)
-	if allSynced {
+	if on {
 		label = a.T(kMenuUnsyncTag)
 	}
-	if m.Item(label).Disabled(len(open) == 0).Chosen() {
-		a.d.Model.SetSyncedMany(open, !allSynced)
+	if m.Item(label).Chosen() {
+		a.setTagSync(key, !on)
 	}
 	m.Separator()
 	toggle := a.T(kMenuCollapse)

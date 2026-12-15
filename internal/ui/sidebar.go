@@ -116,7 +116,11 @@ func (a *App) group(c *ui.Context, g hostlib.Group) {
 			a.collapsedGroups[key] = !collapsed
 			a.saveSidebar()
 		}
-		a.tagSyncChip(c, key, name)
+		// The pill stays out of the way until there is something to sync, or
+		// until sync is on, when it has to stay obvious.
+		if a.showTagSync(key) {
+			a.tagSyncChip(c, key, name)
+		}
 	})
 	if collapsed {
 		return

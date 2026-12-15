@@ -21,7 +21,9 @@ tags is listed under each), as one list, or by recent use. Filter chips above
 the list select tags, matching any or all of them, and include hosts with no
 tag. Cmd-click (Ctrl-click on Linux) and Shift-click select hosts for adding
 or removing a tag. Right-click a tag to connect its hosts as tiled blocks or
-as tabs, and to sync the terminals that are open. The tag's sync control is
+as tabs, and to sync the terminals that are open. The sidebar shows that sync
+control once two of the tag's sessions are connected, or while sync is on;
+before that it lives in the tag's menu and in the command palette, and it is
 off until you turn it on. *Settings → Tags* renames, recolors, merges, deletes
 and reorders tags; rename, merge and delete apply to every host. Right-click a
 host, a tag, a block, a tab or the terminal for menus; `Ctrl+Shift+P` opens the

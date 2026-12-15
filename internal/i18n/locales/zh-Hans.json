@@ -459,6 +459,8 @@
   "pal.connecttiles": "平铺连接 %s",
   "pal.connecttabs": "以标签页连接 %s",
   "pal.filtertag": "按 %s 筛选",
+  "pal.synctag": "同步带有标签 %s 的已打开主机",
+  "pal.unsynctag": "停止同步带有标签 %s 的主机",
   "settings.page.tags": "标签",
   "tags.empty": "还没有标签。给主机加上标签后，它们会列在这里。",
   "tags.recolor": "重着色 %s",

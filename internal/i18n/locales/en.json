@@ -459,6 +459,8 @@
   "pal.connecttiles": "Connect %s as tiles",
   "pal.connecttabs": "Connect %s as tabs",
   "pal.filtertag": "Filter by %s",
+  "pal.synctag": "Sync every open host tagged %s",
+  "pal.unsynctag": "Stop syncing hosts tagged %s",
   "settings.page.tags": "Tags",
   "tags.empty": "No tags yet. Tags you add to a host are listed here.",
   "tags.recolor": "Recolor %s",

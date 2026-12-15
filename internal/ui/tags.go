@@ -10,6 +10,7 @@ import (
 	"github.com/zdva/tako/internal/hostlib"
 	"github.com/zdva/tako/internal/layout"
 	"github.com/zdva/tako/internal/model"
+	"github.com/zdva/tako/internal/session"
 	"github.com/zdva/tako/internal/settings"
 	"github.com/zdva/tako/internal/workspace"
 )
@@ -212,6 +213,25 @@ func (a *App) toggleChip(name string) {
 		return
 	}
 	a.tagFilter = append(a.tagFilter, name)
+}
+
+// showTagSync is true once a tag has two connected sessions, or while its
+// sync is on. One session has nothing to mirror, so the pill stays hidden.
+func (a *App) showTagSync(name string) bool {
+	if a.tagSync[name] {
+		return true
+	}
+	return a.connectedInTag(name) >= 2
+}
+
+func (a *App) connectedInTag(name string) int {
+	n := 0
+	for _, b := range a.openBlocksOf(a.d.Library.HostsByTag(name)) {
+		if b.Link().State == session.StateConnected {
+			n++
+		}
+	}
+	return n
 }
 
 func (a *App) tagSyncChip(c *ui.Context, name, title string) {
@@ -519,6 +539,10 @@ func (a *App) tagActions(t model.Tag) []paletteItem {
 	name := t.Name
 	sub := a.T(kPalTagSub, len(a.d.Library.HostsByTag(name)))
 	sec := a.T(kPalTags)
+	syncTitle := a.T(kPalSyncTag, name)
+	if a.tagSync[name] {
+		syncTitle = a.T(kPalUnsyncTag, name)
+	}
 	return []paletteItem{
 		{id: "tiles:" + name, section: sec, title: a.T(kPalConnectTiles, name), sub: sub, run: func() {
 			a.connectHosts(a.d.Library.HostsByTag(name), name, false)
@@ -528,6 +552,9 @@ func (a *App) tagActions(t model.Tag) []paletteItem {
 		}},
 		{id: "filter:" + name, section: sec, title: a.T(kPalFilterTag, name), sub: sub, run: func() {
 			a.filterByTag(name)
+		}},
+		{id: "sync:" + name, section: sec, title: syncTitle, sub: sub, run: func() {
+			a.setTagSync(name, !a.tagSync[name])
 		}},
 	}
 }

@@ -477,6 +477,8 @@ const (
 	kPalConnectTiles  = "pal.connecttiles"
 	kPalConnectTabs   = "pal.connecttabs"
 	kPalFilterTag     = "pal.filtertag"
+	kPalSyncTag       = "pal.synctag"
+	kPalUnsyncTag     = "pal.unsynctag"
 	kPageTags         = "settings.page.tags"
 	kTagsEmpty        = "tags.empty"
 	kTagRecolor       = "tags.recolor"
