@@ -35,6 +35,24 @@ func TestFilesBeside_PrefersSideBySide(t *testing.T) {
 	}
 }
 
+func TestFileCrumbs_KeepsTheCurrentFolder(t *testing.T) {
+	t.Parallel()
+	deep := fileCrumbs(true, "/var/lib/tako/projects/app")
+	if len(deep) != 4 || deep[0].label != "/" || deep[1].label != "…" || deep[len(deep)-1].label != "app" {
+		t.Fatalf("deep crumbs = %+v", deep)
+	}
+	if deep[1].dir != "/var/lib/tako" {
+		t.Fatalf("ellipsis goes to %+v", deep[1])
+	}
+	short := fileCrumbs(true, "/tmp/work")
+	if len(short) != 3 || short[2].label != "work" {
+		t.Fatalf("short crumbs = %+v", short)
+	}
+	if fileCrumbs(true, "") != nil {
+		t.Fatal("an empty directory has no crumbs")
+	}
+}
+
 func TestSaneShare(t *testing.T) {
 	t.Parallel()
 	if saneShare(0.4) != 0.4 || saneShare(1) != 1 {

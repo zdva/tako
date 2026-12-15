@@ -40,6 +40,10 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 
 ### Fixed
 
+- A narrow terminal footer keeps its CPU, memory and disk readings readable:
+  the path shortens first, and the bars drop before the labels can overlap.
+  The file panel's path sits on its own row, so the action buttons cannot
+  cover it, and the empty-editor hint is shown once.
 - The file manager's Upload button shows the new file when that upload
   finishes, without leaving the folder. Choosing the file blocks the window,
   so the sheet's folder was sometimes still unknown and the job was queued

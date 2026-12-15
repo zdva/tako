@@ -37,11 +37,12 @@ const (
 	filesDefaultListW = 280
 
 	// Chrome inside the file card, used when the list sits above the editor
-	// and the split is a height. Header, toolbar and queue bar are fixed;
-	// the two dividers between them are 1 DIP each.
-	filesToolH  = 40
+	// and the split is a height. Header, the path row, the action row and
+	// the queue bar are fixed; the two dividers between them are 1 DIP each.
+	filesNavH   = 32
+	filesActH   = 36
 	filesBarH   = 36
-	filesChrome = blockHead + 1 + filesToolH + 1 + filesBarH
+	filesChrome = blockHead + 1 + filesNavH + filesActH + 1 + filesBarH
 
 	dragFilesPanel = "panel"
 	dragFilesList  = "list"

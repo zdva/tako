@@ -89,20 +89,24 @@ func (a *App) filesWhere() string {
 
 func (a *App) filesToolbar(c *ui.Context) {
 	_, has := a.selectedEntry()
-	ui.Row(c).Height(filesToolH).Padding(0, 8).Gap(6).Shrink(0).AlignItems(ui.Center).Children(func() {
-		if a.iconButton(c, iconUp, a.T(kXferUp), 28).Clicked() {
-			a.filesUp()
-		}
-		// The path scrolls. The actions stay on the row, so a narrow panel
-		// does not push Upload or Delete out of reach.
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Gap(2).AlignItems(ui.Center).Children(func() {
-			a.breadcrumbs(c)
+	ui.Column(c).Shrink(0).MinWidth(0).Children(func() {
+		// The path has its own row, so the action buttons cannot cover it.
+		// A long middle segment ellipsizes; the current folder does not.
+		ui.Row(c).Height(filesNavH).Padding(0, 8).Gap(4).Shrink(0).AlignItems(ui.Center).MinWidth(0).Children(func() {
+			if a.iconButton(c, iconUp, a.T(kXferUp), 26).Shrink(0).Clicked() {
+				a.filesUp()
+			}
+			ui.Row(c).Grow(1).MinWidth(0).Gap(2).AlignItems(ui.Center).Clip().Children(func() {
+				a.breadcrumbs(c)
+			})
 		})
-		a.filesTool(c, kFilesMkdir, true, a.filesMkdir)
-		a.filesTool(c, kFilesRename, has, a.filesRename)
-		a.filesTool(c, kFilesDelete, has, a.filesDelete)
-		a.filesTool(c, kFilesUpload, true, a.filesUpload)
-		a.filesTool(c, kFilesDownload, has, a.filesDownload)
+		ui.ScrollHorizontal(c).Height(filesActH).Padding(0, 8).Gap(6).Shrink(0).AlignItems(ui.Center).Children(func() {
+			a.filesTool(c, kFilesMkdir, true, a.filesMkdir)
+			a.filesTool(c, kFilesRename, has, a.filesRename)
+			a.filesTool(c, kFilesDelete, has, a.filesDelete)
+			a.filesTool(c, kFilesUpload, true, a.filesUpload)
+			a.filesTool(c, kFilesDownload, has, a.filesDownload)
+		})
 	})
 }
 
@@ -115,25 +119,68 @@ func (a *App) filesTool(c *ui.Context, key string, on bool, fn func()) {
 
 func (a *App) breadcrumbs(c *ui.Context) {
 	f := &a.files
-	if f.dir == "" {
+	crumbs := fileCrumbs(f.remote(), f.dir)
+	if len(crumbs) == 0 {
 		a.caption(c, "…")
 		return
 	}
-	root, parts := splitDir(f.remote(), f.dir)
-	a.crumb(c, rootLabel(f.remote(), root), root)
-	acc := root
-	for _, part := range parts {
-		a.caption(c, crumbSep(f.remote()))
-		acc = crumbJoin(f.remote(), acc, part)
-		a.crumb(c, part, acc)
+	last := len(crumbs) - 1
+	for i, cr := range crumbs {
+		if i > 0 {
+			a.caption(c, crumbSep(f.remote())).Shrink(0)
+		}
+		a.crumb(c, cr.label, cr.dir, i == last)
 	}
 }
 
-func (a *App) crumb(c *ui.Context, label, dir string) {
-	b := ui.Button(c, label).FontSize(12).Height(26).Padding(0, 6)
-	if dir == a.files.dir {
-		b.Bold()
+// crumbItem is one step of the path. dir is where a click goes.
+type crumbItem struct {
+	label string
+	dir   string
+}
+
+// fileCrumbs is the path as buttons. More than three names under the root
+// collapse to root, an ellipsis, and the last two names, so the current
+// folder stays on screen.
+func fileCrumbs(remote bool, dir string) []crumbItem {
+	if dir == "" {
+		return nil
 	}
+	root, parts := splitDir(remote, dir)
+	crumbs := []crumbItem{{label: rootLabel(remote, root), dir: root}}
+	if len(parts) == 0 {
+		return crumbs
+	}
+	acc := root
+	start := 0
+	if len(parts) > 3 {
+		for _, part := range parts[:len(parts)-2] {
+			acc = crumbJoin(remote, acc, part)
+		}
+		crumbs = append(crumbs, crumbItem{label: "…", dir: acc})
+		start = len(parts) - 2
+	}
+	for _, part := range parts[start:] {
+		acc = crumbJoin(remote, acc, part)
+		crumbs = append(crumbs, crumbItem{label: part, dir: acc})
+	}
+	return crumbs
+}
+
+func (a *App) crumb(c *ui.Context, label, dir string, current bool) {
+	b := ui.Button(c, "").Height(26).Padding(0, 6).MinWidth(0)
+	switch {
+	case current, label == "…":
+		b.Shrink(0)
+	default:
+		b.MaxWidth(160).Shrink(1).MinWidth(28)
+	}
+	b.Children(func() {
+		t := ui.Text(c, label).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0)
+		if current {
+			t.Bold()
+		}
+	})
 	if b.Clicked() && dir != a.files.dir {
 		a.filesEnter(dir)
 	}
@@ -271,8 +318,10 @@ func (a *App) filesRow(c *ui.Context, e transfer.Entry, parent bool) {
 
 func (a *App) filesEditor(c *ui.Context) {
 	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleGroup).Label(a.T(kFilesEditor)).Children(func() {
-		a.editorTabs(c)
-		ui.Divider(c)
+		if len(a.files.tabs) > 0 {
+			a.editorTabs(c)
+			ui.Divider(c)
+		}
 		a.editorPane(c)
 	})
 }
@@ -280,10 +329,6 @@ func (a *App) filesEditor(c *ui.Context) {
 func (a *App) editorTabs(c *ui.Context) {
 	f := &a.files
 	ui.ScrollHorizontal(c).Height(36).Padding(4, 8).Gap(4).Shrink(0).AlignItems(ui.Center).Background(a.tk.Surface2).Children(func() {
-		if len(f.tabs) == 0 {
-			a.caption(c, a.T(kFilesHint))
-			return
-		}
 		for i, t := range f.tabs {
 			a.editorTab(c, i, t)
 		}

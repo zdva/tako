@@ -41,26 +41,29 @@ func (a *App) textEditor(c *ui.Context, t *editTab) {
 
 func (a *App) editorStatus(c *ui.Context, t *editTab) {
 	line, col := t.cursorPos()
-	ui.Row(c).Height(statusH).Padding(0, 10).Gap(10).Shrink(0).AlignItems(ui.Center).Background(a.tk.Surface2).Children(func() {
-		a.statusText(c, a.T(kEditorCursor, line, col))
+	// The caret stays put. The rest scrolls sideways when the editor is
+	// narrower than the line of status, instead of painting over itself.
+	ui.Row(c).Height(statusH).Padding(0, 8).Gap(8).Shrink(0).MinWidth(0).AlignItems(ui.Center).Background(a.tk.Surface2).Children(func() {
+		a.statusText(c, a.T(kEditorCursor, line, col)).Shrink(0)
 		if label := a.selectionLabel(t); label != "" {
-			a.statusText(c, label)
+			a.statusText(c, label).Shrink(0)
 		}
-		ui.Spacer(c)
-		if ui.Button(c, a.wrapLabel(t)).FontSize(11).Height(22).Padding(0, 8).Clicked() {
-			t.wrap = !t.wrap
-		}
-		a.statusText(c, a.indentLabel(t))
-		a.statusText(c, a.endingLabel(t))
-		a.languageButton(c, t)
-		if t.readOnly {
-			a.statusText(c, a.T(kEditorReadOnly))
-		}
+		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+			if ui.Button(c, a.wrapLabel(t)).FontSize(11).Height(22).Padding(0, 8).Shrink(0).Clicked() {
+				t.wrap = !t.wrap
+			}
+			a.statusText(c, a.indentLabel(t)).Shrink(0)
+			a.statusText(c, a.endingLabel(t)).Shrink(0)
+			a.languageButton(c, t)
+			if t.readOnly {
+				a.statusText(c, a.T(kEditorReadOnly)).Shrink(0)
+			}
+		})
 	})
 }
 
-func (a *App) statusText(c *ui.Context, s string) {
-	ui.Text(c, s).FontSize(11).TextColor(a.tk.Text2).FontFeatures("tnum").SingleLine()
+func (a *App) statusText(c *ui.Context, s string) ui.Element {
+	return ui.Text(c, s).FontSize(11).TextColor(a.tk.Text2).FontFeatures("tnum").SingleLine()
 }
 
 func (t *editTab) cursorPos() (line, col int) {
@@ -129,7 +132,7 @@ func (a *App) langName(t *editTab) string {
 func (a *App) languageButton(c *ui.Context, t *editTab) {
 	ui.PopoverMenuButton(c, a.langName(t), func(m *ui.Menu) {
 		a.languageMenu(m, t)
-	}).FontSize(11).Height(22).Padding(0, 8).Tooltip(a.T(kEditorLanguage))
+	}).FontSize(11).Height(22).Padding(0, 8).Shrink(0).Tooltip(a.T(kEditorLanguage))
 }
 
 func (a *App) languageMenu(m *ui.Menu, t *editTab) {

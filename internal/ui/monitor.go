@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"path"
+	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -10,6 +12,12 @@ import (
 	"github.com/zdva/tako/internal/monitor"
 	"github.com/zdva/tako/internal/workspace"
 )
+
+// footerBarsW is the block width from which the footer draws the meter
+// bars. Below it the bars are omitted and the path keeps only the current
+// folder, so the labels and percentages stay readable when a file panel
+// narrows the block.
+const footerBarsW = 500
 
 // monitorRanges are the time windows of the monitor page's charts.
 var monitorRanges = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
@@ -147,9 +155,9 @@ func (a *App) level(p float64) ui.Color {
 // blockFooter is the block's 32px footer. The resource readings are the only
 // control that opens the monitor page. The path is a separate control that
 // opens the file manager at the shell's directory.
-func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
+func (a *App) blockFooter(c *ui.Context, b *workspace.Block, cellW float32) {
 	id := machineID(b)
-	row := ui.Row(c).Key("foot").Height(blockFoot).Padding(0, 12).Gap(8).Background(a.tk.Surface2).Shrink(0)
+	row := ui.Row(c).Key("foot").Height(blockFoot).Padding(0, 8).Gap(8).Background(a.tk.Surface2).Shrink(0).MinWidth(0)
 	row.AlignItems(ui.Center).Role(ui.RoleGroup).Label(a.T(kFilesFooter, b.Name))
 	var s *monitor.Series
 	if a.d.Monitor != nil && id != "" {
@@ -162,8 +170,16 @@ func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
 		p, have = s.Latest()
 		failing, _ = s.Failing()
 	}
+	// Bars need room. Without it they used to shrink under the labels and
+	// the readings painted on top of each other. The path gives up its
+	// width first.
+	bars := cellW >= footerBarsW
+	gap := float32(14)
+	if !bars {
+		gap = 8
+	}
 	row.Children(func() {
-		meters := ui.Row(c).Key("meters").Grow(1).MinWidth(0).Height(blockFoot).Gap(14).AlignItems(ui.Center)
+		meters := ui.Row(c).Key("meters").Shrink(0).Height(blockFoot).Gap(gap).AlignItems(ui.Center)
 		if id != "" {
 			meters.Cursor(ui.CursorPointer).Focusable().Role(ui.RoleButton).Label(a.T(kMonOpen, b.Name))
 		}
@@ -180,7 +196,7 @@ func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
 				readings = readings[:3]
 			}
 			for _, m := range readings {
-				a.meter(c, m.label, m.value, have && !failing)
+				a.meter(c, m.label, m.value, have && !failing, bars)
 			}
 			if have && p.Latency > 0 {
 				a.caption(c, fmt.Sprintf("%d ms", max(int(p.Latency.Round(time.Millisecond)/time.Millisecond), 1))).NoWrap().Shrink(0)
@@ -189,41 +205,60 @@ func (a *App) blockFooter(c *ui.Context, b *workspace.Block) {
 		if id != "" && meters.Clicked() {
 			a.openMonitor(id)
 		}
-		a.folderChip(c, b)
+		// The spare width sits between the readings and the path, so the
+		// path stays at the right and is what shrinks when the block is
+		// narrow. The readings keep their width.
+		ui.Spacer(c)
+		a.folderChip(c, b, !bars)
 	})
 }
 
 // folderChip is the footer's path. An empty shell directory is shown as ~
 // and opens the home directory.
-func (a *App) folderChip(c *ui.Context, b *workspace.Block) {
+func (a *App) folderChip(c *ui.Context, b *workspace.Block, compact bool) {
 	label := "~"
 	if t := b.ActiveTab(); t != nil && t.Dir() != "" {
 		label = t.Dir()
+	}
+	shown := label
+	if compact && label != "~" {
+		shown = pathTail(b.Kind == workspace.KindLocal, label)
 	}
 	chip := ui.Row(c).Key("path").Height(blockFoot).Padding(0, 8).Gap(4).AlignItems(ui.Center).Shrink(1).MaxWidth(260).MinWidth(36)
 	chip.Cursor(ui.CursorPointer).Focusable().Role(ui.RoleButton).Label(a.T(kFilesPath, label))
 	chip.Children(func() {
 		ui.Icon(c, iconFolder).FontSize(12).TextColor(a.tk.Text3)
-		ui.Text(c, label).FontSize(11).TextColor(a.tk.Text2).SingleLine().Ellipsis("…").MinWidth(0)
+		ui.Text(c, shown).FontSize(11).TextColor(a.tk.Text2).SingleLine().Ellipsis("…").MinWidth(0)
 	})
 	if chip.Clicked() {
 		a.openFilesForBlock(b)
 	}
 }
 
-// meter is one labelled bar of the footer; without a reading it is a dash.
-func (a *App) meter(c *ui.Context, label string, value float64, ok bool) {
-	// The meters share the footer and their bars give way when it is narrow,
-	// so the labels and values never wrap.
-	ui.Row(c).Key("m-" + label).Gap(5).AlignItems(ui.Center).Grow(1).Shrink(1).MinWidth(0).MaxWidth(130).Children(func() {
+// pathTail is the last name of dir, the part worth keeping when the footer
+// is too narrow for the whole path.
+func pathTail(local bool, dir string) string {
+	if local {
+		return filepath.Base(dir)
+	}
+	return path.Base(dir)
+}
+
+// meter is one reading of the footer. bars draws the tick; without it the
+// label and the percentage keep their own width and cannot paint over the
+// next reading. Without a reading it is a dash.
+func (a *App) meter(c *ui.Context, label string, value float64, ok, bars bool) {
+	ui.Row(c).Key("m-" + label).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
 		a.caption(c, label).NoWrap().Shrink(0)
 		if !ok {
-			ui.Text(c, "—").FontSize(11).Bold().TextColor(a.tk.Text3)
+			ui.Text(c, "—").FontSize(11).Bold().TextColor(a.tk.Text3).NoWrap().Shrink(0)
 			return
 		}
-		ui.Box(c).Grow(1).MinWidth(10).MaxWidth(44).Height(4).Radius(2).Background(a.tk.Surface4).Clip().Children(func() {
-			ui.Box(c).WidthPercent(max(float32(value), 6)).Height(4).Background(a.level(value))
-		})
+		if bars {
+			ui.Box(c).Width(28).Height(4).Radius(2).Background(a.tk.Surface4).Clip().Shrink(0).Children(func() {
+				ui.Box(c).WidthPercent(max(float32(value), 6)).Height(4).Background(a.level(value))
+			})
+		}
 		ui.Text(c, fmt.Sprintf("%d%%", pct(value))).FontSize(11).Bold().TextColor(a.tk.Text).NoWrap().Shrink(0)
 	})
 }
