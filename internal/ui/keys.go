@@ -424,6 +424,12 @@ const (
 	kFilesNoPicker      = "files.nopicker"
 	kFilesCloseTab      = "files.closetab"
 	kFilesEditTab       = "files.edittab"
+	kFilesList          = "files.list"
+	kFilesEditor        = "files.editor"
+	kFilesMaximize      = "files.maximize"
+	kFilesRestore       = "files.restore"
+	kFilesResize        = "files.resize"
+	kFilesResizeList    = "files.resizelist"
 )
 
 // File editor.

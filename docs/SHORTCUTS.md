@@ -27,7 +27,9 @@ adds `⌥` or `⇧` as a second modifier, the other systems add `Alt`.
 | `⌘,` | `Ctrl+Shift+,` | Settings |
 | `⌘⇧↵` | `Ctrl+Shift+↵` | Zoom the focused block to the whole area, and back (not in the design table) |
 
-While a text file is open in the file manager, terminal search is not registered, so it does not run on the editor's find chord. On macOS that chord is `⌘F`. On Linux and Windows the editor's find is `Ctrl+F` and terminal search is `Ctrl+Shift+F`; both stay unused for the terminal until the text file is closed. Save in the editor is `⌘S` on macOS and `Ctrl+S` elsewhere.
+The file manager is a panel beside the terminal (under it when the window is too narrow to keep both usable), not a dialog. Drag the divider between them, and the divider between the directory list and the editor. Maximize fills the stage with the panel; restore puts the split back. The sizes are remembered. `⌘⌥E` still opens and closes it.
+
+Find and save follow the keyboard. While the file panel has the keyboard and a text file is open, terminal search is not registered, so the editor's find chord reaches the editor. Clicking the terminal gives the keyboard back: terminal search works, and the editor does not take save or other editor chords. On macOS the editor's find is `⌘F`. On Linux and Windows it is `Ctrl+F`, and terminal search is `Ctrl+Shift+F`. Save in the editor is `⌘S` on macOS and `Ctrl+S` elsewhere.
 
 The palette (`⌘P`), block sync (`⌘⌥S`), the minimap (`⌘⌥G`) and the file manager (`⌘⌥E`) still run while the editor has the keyboard. A chord the editor itself uses is left to the editor then, so it is not also an app action. That includes extra cursors (`⌘⌥↑` / `⌘⌥↓`), and `⌘1…9` while they are the second key of a fold chord (`⌘K` then `⌘1…9`).
 

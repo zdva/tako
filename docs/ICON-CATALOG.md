@@ -5,7 +5,7 @@ defines a handoff format for a replacement SVG set.
 
 ## Inventory
 
-There are 32 distinct hand-drawn UI SVG glyphs in `internal/ui/icons.go`: 28
+There are 34 distinct hand-drawn UI SVG glyphs in `internal/ui/icons.go`: 30
 general interface symbols, of which `iconTerminal` is shared as the local-host
 mark, plus 4 additional host-system marks (`iconLinux`, `iconWindows`,
 `iconApple`, `iconServer`). UI SVGs use a `24 × 24` viewBox.
@@ -44,6 +44,8 @@ are filled silhouettes whose foreground and tile colors are chosen by the UI.
 | `iconChip` | `chip.svg` | CPU/GPU/system information and monitor panels |
 | `iconCheck` | `check.svg` | Successful connection test; About navigation |
 | `iconAlert` | `alert.svg` | Error, warning, or disconnected feedback |
+| `iconMaximize` | `maximize.svg` | Fill the stage with the file panel |
+| `iconRestore` | `restore.svg` | Return the file panel to its split size |
 
 ### Host-system marks
 
@@ -79,6 +81,7 @@ contain its own colored tile.
 | Settings navigation | `settingsview.go` | Settings, terminal, link, chip, transfer, folder, check |
 | Minimap | `minimap.go` | Grip |
 | Transfer browser and queue | `transfer.go` | Transfer, close, swap, up, down, pause, play, folder, file |
+| File panel | `files_view.go` | Folder, close, maximize, restore, up |
 | Host OS tiles | `style.go` | Linux, Windows, Apple, server, terminal |
 | Monitor panels | `monitorview.go` | Chip |
 

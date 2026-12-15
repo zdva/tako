@@ -126,13 +126,19 @@ func TestFiles_EditorShowsLanguageFindAndStatus(t *testing.T) {
 	h.tt.Key(0, ui.KeyEnter)
 	h.waitText("10:1")
 
+	// The docked editor is narrower than the old dialog. Maximize gives the
+	// find bar the width it uses for the match count and the option toggles.
+	h.click("Maximize")
+	h.tt.Frame()
 	h.focusEditor("main.go")
 	h.tt.Key(ui.Cmd, ui.KeyF)
 	h.waitFor("editor find", func() bool {
 		_, ok := h.tt.AccessByRole(ui.RoleToolbar, "Find")
 		return ok
 	})
-	h.typeInto("Find", "fmt")
+	// Opening find copies the word under the caret into the query, so replace
+	// the field rather than typing into it.
+	h.replaceField("Find", "fmt")
 	h.waitText("of 3")
 	if !h.tt.HasText("Aa") || !h.tt.HasText(".*") {
 		t.Fatalf("find options missing; screen: %q", h.tt.Texts())
