@@ -43,6 +43,39 @@ type Values struct {
 	// settings window.
 	Terminal   Terminal   `json:"terminal,omitzero"`
 	Connection Connection `json:"connection,omitzero"`
+	// Sidebar is the host list's grouping and which groups are folded.
+	// Empty matches the original sidebar: group by tag, nothing folded.
+	Sidebar Sidebar `json:"sidebar,omitzero"`
+}
+
+// Sidebar group modes stored in settings.json.
+const (
+	// GroupTag lists hosts under their tags. It is the default.
+	GroupTag = "tag"
+	// GroupFlat lists every host once.
+	GroupFlat = "flat"
+	// GroupRecent lists hosts most recently opened first.
+	GroupRecent = "recent"
+)
+
+// Sidebar is the host list's presentation. It holds no secrets.
+type Sidebar struct {
+	// GroupBy is [GroupTag], [GroupFlat], [GroupRecent], or "" for the default.
+	GroupBy string `json:"groupBy,omitempty"`
+	// Collapsed lists folded group names. An empty string is the untagged group.
+	Collapsed []string `json:"collapsed,omitempty"`
+	// Recent is host IDs, newest first.
+	Recent []string `json:"recent,omitempty"`
+}
+
+// Mode returns the grouping, using by-tag when the file has none or an unknown one.
+func (s Sidebar) Mode() string {
+	switch s.GroupBy {
+	case GroupFlat, GroupRecent:
+		return s.GroupBy
+	default:
+		return GroupTag
+	}
 }
 
 // Terminal settings.

@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -85,6 +86,36 @@ func TestSettings_TerminalAndConnectionDefaultsAndClamps(t *testing.T) {
 		if got := (settings.Terminal{FontSize: in}).Font(); got != want {
 			t.Errorf("Font(%d) = %d, want %d", in, got, want)
 		}
+	}
+}
+
+func TestSettings_SidebarPrefsRoundTripAndOldFilesStayValid(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte("{\"version\":1,\"language\":\"en\"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := settings.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Values().Language != i18n.English || s.Values().Sidebar.Mode() != settings.GroupTag {
+		t.Fatalf("old file: %+v", s.Values())
+	}
+	if err := s.Update(func(v *settings.Values) {
+		v.Sidebar.GroupBy = settings.GroupRecent
+		v.Sidebar.Collapsed = []string{"prod", ""}
+		v.Sidebar.Recent = []string{"h_1"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	again, err := settings.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := again.Values().Sidebar
+	if got.Mode() != settings.GroupRecent || len(got.Collapsed) != 2 || got.Collapsed[1] != "" || len(got.Recent) != 1 {
+		t.Fatalf("sidebar = %+v", got)
 	}
 }
 

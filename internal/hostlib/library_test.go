@@ -186,7 +186,7 @@ func TestLibrary_Search(t *testing.T) {
 	}
 }
 
-func TestLibrary_GroupsByFirstTagWithUntaggedLast(t *testing.T) {
+func TestLibrary_GroupsListAHostUnderEveryTag(t *testing.T) {
 	t.Parallel()
 	l, _, _ := open(t)
 	for _, h := range []model.Host{host("loose"), host("web-01", "prod"), host("gpu-01", "gpu", "prod")} {
@@ -199,7 +199,7 @@ func TestLibrary_GroupsByFirstTagWithUntaggedLast(t *testing.T) {
 	for _, g := range groups {
 		names = append(names, g.Tag.Name+":"+strings.Join(hostNames(g.Hosts), ","))
 	}
-	want := "prod:web-01 gpu:gpu-01 :loose"
+	want := "prod:web-01,gpu-01 gpu:gpu-01 :loose"
 	if got := strings.Join(names, " "); got != want {
 		t.Errorf("groups = %q, want %q", got, want)
 	}
