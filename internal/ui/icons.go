@@ -56,6 +56,8 @@ var (
 	iconCheck    = icon(`<circle cx="12" cy="12" r="8"/><path d="m8 12.2 2.8 2.8 5.4-5.8"/>`)
 	iconTag      = icon(`<path d="M4 12.2 12.2 4H20v7.8L11.8 20z"/><circle cx="15.6" cy="8.4" r="1.2"/>`)
 	iconAlert    = icon(`<path d="M12 4.2 20.2 19.5H3.8z"/><path d="M12 10v4.2"/><circle cx="12" cy="16.8" r="0.9" fill="currentColor" stroke="none"/>`)
+	iconMaximize = icon(`<rect x="5" y="5" width="14" height="14" rx="2"/>`)
+	iconRestore  = icon(`<rect x="8" y="4" width="11" height="11" rx="1.5"/><rect x="4" y="9" width="11" height="11" rx="1.5"/>`)
 )
 
 // System marks. One filled drawing each: Linux uses the Boxicons Tux mark,

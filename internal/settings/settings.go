@@ -46,6 +46,18 @@ type Values struct {
 	// Sidebar is the host list's grouping and which groups are folded.
 	// Empty matches the original sidebar: group by tag, nothing folded.
 	Sidebar Sidebar `json:"sidebar,omitzero"`
+	// Files remembers how the file panel was split. The zero value is the
+	// default split.
+	Files FilesLayout `json:"files,omitzero"`
+}
+
+// FilesLayout is the file panel's remembered split. Each value is a share
+// of the room, from 0 to 1; 0 means the default.
+type FilesLayout struct {
+	// Panel is the file panel's share of the stage.
+	Panel float32 `json:"panel,omitempty"`
+	// List is the directory list's share of the file panel.
+	List float32 `json:"list,omitempty"`
 }
 
 // Sidebar group modes stored in settings.json.

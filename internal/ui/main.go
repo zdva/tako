@@ -55,7 +55,7 @@ func (a *App) block(c *ui.Context, b *workspace.Block, cell layout.Rect, instant
 		a.blockHeader(c, b, link, cell.W)
 		a.banner(c, b, link)
 		a.terminalArea(c, b, link)
-		a.blockFooter(c, b)
+		a.blockFooter(c, b, cell.W)
 	})
 	if frame.FocusWithin() {
 		m.Focus(b)

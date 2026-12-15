@@ -46,11 +46,14 @@ readings for the monitor page; the path
 at the other end of the footer opens the file manager at that shell's
 directory. A local terminal shows this computer, and an SSH block shows that
 server. Nothing is installed on the server. *Files* (`Ctrl+Shift+Alt+E`) opens
-the same sheet: a host's menu always starts at that host's home, and the
-footer, the block menu, the palette and the shortcut start at the session
-directory. Text files open in editor tabs inside the sheet (UTF-8, up to
-8 MiB). *Transfer files…* (`Ctrl+Shift+Alt+T`) stays the copy queue: upload
-and download from the file manager join that queue.
+the same panel, docked beside the terminal (under it when the window is
+narrow) so the shell stays usable: a host's menu always starts at that
+host's home, and the footer, the block menu, the palette and the shortcut
+start at the session directory. Drag either divider to resize; maximize
+fills the stage and restore puts the split back. Text files open in editor
+tabs inside the panel (UTF-8, up to 8 MiB). *Transfer files…*
+(`Ctrl+Shift+Alt+T`) stays the copy queue: upload and download from the
+file manager join that queue.
 
 ## Settings (`Ctrl+Shift+,`)
 

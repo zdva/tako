@@ -170,6 +170,8 @@ func New(d Deps) *App {
 	v := d.Settings.Values()
 	a.tr = i18n.Must(v.ResolveLanguage(d.Locale))
 	a.loc = i18n.ParseLocale(d.Locale)
+	a.files.panelShare = saneShare(v.Files.Panel)
+	a.files.listShare = saneShare(v.Files.List)
 	return a
 }
 
@@ -266,17 +268,14 @@ func (a *App) Build(c *ui.Context) {
 			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 				a.toolbar(c)
 				ui.Column(c).Key("stage").Grow(1).MinHeight(0).Children(func() {
-					a.main(c)
-					if a.mon.host != "" {
-						a.monitorPage(c)
-					}
+					a.stage(c)
 				})
 				a.statusBar(c)
 			})
 		})
 		a.sheet.build(c, a)
 		a.settingsView(c)
-		a.filesSheet(c)
+		a.filesDialogs(c)
 		// The palette is after the file sheet so ⌘P while editing lands on top
 		// of the editor, not under it.
 		a.paletteView(c)

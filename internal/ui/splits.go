@@ -48,7 +48,7 @@ func (a *App) main(c *ui.Context) {
 		return
 	}
 	vp := a.viewport(c)
-	instant := a.div.active || vp != a.lastViewport
+	instant := a.div.active || a.files.drag != "" || vp != a.lastViewport
 	a.lastViewport = vp
 
 	area := ui.Box(c).Key("main-area").Grow(1).MinWidth(0).MinHeight(0)
@@ -110,7 +110,21 @@ func (a *App) viewport(c *ui.Context) layout.Size {
 	if !a.sidebarCollapsed {
 		w -= sidebarW + 1
 	}
-	vp := layout.Size{W: max(w-2*areaPad, 1), H: max(h-toolbarH-statusH-2*areaPad, 1)}
+	left, right := float32(areaPad), float32(areaPad)
+	top, bottom := float32(areaPad), float32(areaPad)
+	// The file panel takes a column (or a row) of the stage. The block on
+	// that side sits against the divider, so that side has no extra margin.
+	if a.filesDocked() {
+		g := a.filesMetrics(a.stageSize(c))
+		if g.beside {
+			w -= g.outer + filesGrip
+			right = 0
+		} else {
+			h -= g.outer + filesGrip
+			bottom = 0
+		}
+	}
+	vp := layout.Size{W: max(w-left-right, 1), H: max(h-toolbarH-statusH-top-bottom, 1)}
 	floor := minBlock
 	if a.d.Settings.Values().CompactBlocks {
 		floor = minBlockCompact

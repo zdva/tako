@@ -114,6 +114,8 @@ func namedAction(name string) (actID, int, bool) {
 		return actMonitor, 0, true
 	case "files":
 		return actFiles, 0, true
+	case "find":
+		return actFind, 0, true
 	case "focus-left":
 		return actFocus, dirLeft, true
 	case "focus-right":

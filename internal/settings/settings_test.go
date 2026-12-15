@@ -74,6 +74,18 @@ func TestSettings_MonitorAndTransferDefaultsAndRoundTrip(t *testing.T) {
 		v.Transfer.Parallel() != 2 || v.Transfer.Policy() != settings.ConflictSkip || !v.Transfer.AllowDirect || v.Transfer.Verify != "hash" {
 		t.Errorf("round trip lost values: %+v", v)
 	}
+	if err := s.Update(func(v *settings.Values) {
+		v.Files = settings.FilesLayout{Panel: 0.5, List: 0.25}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	laid, err := settings.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lay := laid.Values().Files; lay.Panel != 0.5 || lay.List != 0.25 {
+		t.Errorf("file layout = %+v", lay)
+	}
 }
 
 func TestSettings_TerminalAndConnectionDefaultsAndClamps(t *testing.T) {
