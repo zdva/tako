@@ -229,9 +229,10 @@ func (a *App) meter(c *ui.Context, label string, value float64, ok bool) {
 }
 
 // overlayOpen reports whether a dialog, the palette or a sheet is showing,
-// which then owns Escape.
+// which then owns Escape. The file panel is not one of them: it shares the
+// window with the terminal, and Escape in the terminal still reaches the shell.
 func (a *App) overlayOpen() bool {
-	return a.palette.open || a.settings.open || a.sheet.open || a.xfer.open || a.files.open
+	return a.palette.open || a.settings.open || a.sheet.open || a.xfer.open
 }
 
 // toggleMonitor opens the focused block's monitor, or closes the page.

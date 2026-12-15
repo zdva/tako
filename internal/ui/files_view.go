@@ -11,58 +11,64 @@ import (
 	"github.com/zdva/tako/internal/transfer"
 )
 
-// filesSheet is the file manager. Escape or a click outside asks before
-// closing when an editor tab is unsaved.
-func (a *App) filesSheet(c *ui.Context) {
-	if !a.files.open {
-		return
-	}
-	open := true
-	a.dialog(c, &open, func() { a.filesBody(c) })
-	if !open {
-		a.requestCloseFiles()
-	}
+// filesDialogs are the file manager's confirmations. They stay modal; the
+// panel itself does not.
+func (a *App) filesDialogs(c *ui.Context) {
 	a.filesAskView(c)
 	a.filesPromptView(c)
 	a.filesConflictView(c)
 }
 
-func (a *App) filesBody(c *ui.Context) {
-	// The window shortcut table is outside this dialog, so it does not run
-	// while the sheet is up. Register the chords here, where they reach the
-	// focused editor instead of a terminal tab.
-	a.filesSheetKeys(c)
+// filesPanel is the docked file manager. Its height is the stage's, so the
+// directory list and the editor stay tall however few files the folder has.
+func (a *App) filesPanel(c *ui.Context) {
 	f := &a.files
-	winW, winH := c.Size()
-	sheet := ui.Column(c).Key("files").Width(min(1120, winW-48)).MaxHeight(winH-48).Background(a.tk.Surface).Radius(22).
-		Border(1, a.tk.BorderStrong).Clip().Role(ui.RoleDialog).Label(a.T(kFilesMenu))
-	a.tk.ShadowLg(sheet)
-	sheet.Children(func() {
+	card := ui.Column(c).Key("files").Grow(1).MinWidth(0).MinHeight(0).Background(a.tk.Surface).Radius(16).
+		Border(1, a.tk.Border).Clip().Focusable().FocusRing(false).Role(ui.RoleGroup).Label(a.T(kFilesMenu))
+	a.tk.ShadowSm(card)
+	card.Children(func() {
 		a.filesHeader(c)
 		ui.Divider(c)
 		a.filesToolbar(c)
 		if f.notice != "" {
-			ui.Text(c, f.notice).Padding(8, 16, 0).FontSize(12).TextColor(a.tk.Red)
+			ui.Text(c, f.notice).Padding(8, 12, 0).FontSize(12).TextColor(a.tk.Red)
 		}
-		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			a.filesList(c)
-			ui.Box(c).Width(1).Background(a.tk.Border).Shrink(0)
-			a.filesEditor(c)
-		})
+		g := a.panelListMetrics(c)
+		if g.listBeside {
+			ui.Row(c).Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
+				a.filesList(c, g)
+				a.listSplitter(c, g)
+				a.filesEditor(c)
+			})
+		} else {
+			ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Children(func() {
+				a.filesList(c, g)
+				a.listSplitter(c, g)
+				a.filesEditor(c)
+			})
+		}
 		ui.Divider(c)
 		a.filesBar(c)
 	})
+	a.files.keyboard = card.FocusWithin()
 }
 
 func (a *App) filesHeader(c *ui.Context) {
-	ui.Row(c).Padding(14, 18).Gap(12).Shrink(0).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(36, 36).Radius(10).Background(a.tk.Accent).Center().Children(func() {
-			ui.Icon(c, iconFolder).FontSize(20).TextColor(ui.RGB(255, 255, 255))
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, a.T(kFilesMenu)).Bold().FontSize(18)
+	ui.Row(c).Height(blockHead).Padding(0, 8).Gap(8).Shrink(0).AlignItems(ui.Center).Background(a.tk.Surface2).Children(func() {
+		ui.Icon(c, iconFolder).FontSize(16).TextColor(a.tk.Blue)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Text(c, a.T(kFilesMenu)).Bold().FontSize(13).SingleLine()
 			a.caption(c, a.filesWhere()).Ellipsis("…").SingleLine()
 		})
+		if len(a.d.Model.Blocks()) > 0 {
+			ic, label := iconMaximize, a.T(kFilesMaximize)
+			if a.files.maximized {
+				ic, label = iconRestore, a.T(kFilesRestore)
+			}
+			if a.iconButton(c, ic, label, 28).Clicked() {
+				a.files.maximized = !a.files.maximized
+			}
+		}
 		if a.iconButton(c, iconClose, a.T(kPalClose), 28).Clicked() {
 			a.requestCloseFiles()
 		}
@@ -83,10 +89,12 @@ func (a *App) filesWhere() string {
 
 func (a *App) filesToolbar(c *ui.Context) {
 	_, has := a.selectedEntry()
-	ui.Row(c).Padding(8, 12).Gap(6).Shrink(0).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Height(filesToolH).Padding(0, 8).Gap(6).Shrink(0).AlignItems(ui.Center).Children(func() {
 		if a.iconButton(c, iconUp, a.T(kXferUp), 28).Clicked() {
 			a.filesUp()
 		}
+		// The path scrolls. The actions stay on the row, so a narrow panel
+		// does not push Upload or Delete out of reach.
 		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Gap(2).AlignItems(ui.Center).Children(func() {
 			a.breadcrumbs(c)
 		})
@@ -181,9 +189,15 @@ func splitDir(remote bool, dir string) (root string, parts []string) {
 	return root, strings.Split(rest, string(filepath.Separator))
 }
 
-func (a *App) filesList(c *ui.Context) {
+func (a *App) filesList(c *ui.Context, g filesMetrics) {
 	f := &a.files
-	ui.Column(c).BasisPercent(38).MinWidth(220).MaxWidth(460).Background(a.tk.Surface2).Children(func() {
+	col := ui.Column(c).MinWidth(0).MinHeight(0).Background(a.tk.Surface2).Role(ui.RoleGroup).Label(a.T(kFilesList))
+	if g.listBeside {
+		col.Width(g.list).Shrink(0)
+	} else {
+		col.Height(g.list).Shrink(0)
+	}
+	col.Children(func() {
 		ui.Row(c).Height(26).Padding(0, 10).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
 			a.caption(c, a.T(kXferName)).Grow(1)
 			a.caption(c, a.T(kXferSize)).Width(64)
@@ -256,7 +270,7 @@ func (a *App) filesRow(c *ui.Context, e transfer.Entry, parent bool) {
 }
 
 func (a *App) filesEditor(c *ui.Context) {
-	ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleGroup).Label(a.T(kFilesEditor)).Children(func() {
 		a.editorTabs(c)
 		ui.Divider(c)
 		a.editorPane(c)
@@ -305,7 +319,7 @@ func (a *App) filesBar(c *ui.Context) {
 	if a.d.Transfers != nil {
 		n = a.d.Transfers.ActiveCount()
 	}
-	ui.Row(c).Padding(8, 14).Gap(12).Shrink(0).AlignItems(ui.Center).Background(a.tk.Surface2).Children(func() {
+	ui.Row(c).Height(filesBarH).Padding(0, 12).Gap(12).Shrink(0).AlignItems(ui.Center).Background(a.tk.Surface2).Children(func() {
 		ui.Text(c, a.T(kFilesQueue, n)).FontSize(12).TextColor(a.tk.Text2)
 		ui.Spacer(c)
 		if ui.Button(c, a.T(kFilesOpenQueue)).FontSize(12).Height(28).Padding(0, 10).Clicked() {

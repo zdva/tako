@@ -205,15 +205,15 @@ func (a *App) shortcuts(c *ui.Context) {
 		a.closeMonitor()
 		return
 	}
-	if a.filesOnTop() {
-		a.filesKeys(c)
+	// Save belongs to the editor only while the file panel has the keyboard,
+	// so a focused terminal keeps Ctrl+S / ⌘S.
+	if a.files.keyboard && a.editorKeepsFind() && c.Shortcut(ui.Cmd, ui.KeyS) {
+		a.saveActiveEditor()
 	}
+	focused := a.editorFocused()
+	text := a.files.keyboard && a.editorKeepsFind()
 	for _, s := range shortcutTable {
-		// The editor's find is the same chord as terminal search on macOS.
-		// Leaving it unregistered while a text buffer is open lets the
-		// editor take it. The sheet registers the same table itself,
-		// because this call is outside the dialog.
-		if a.files.open && a.editorKeepsFind() && s.act == actFind {
+		if a.skipEditorShortcut(text, focused, s) {
 			continue
 		}
 		k, _ := s.keyOf()
@@ -246,11 +246,11 @@ func (a *App) do(act actID, arg int) { //nolint:gocyclo // one case per action
 		}
 		a.newTab(b)
 	case actCloseTab:
-		if a.files.open {
-			if a.filesOnTop() {
-				if t := a.files.tab(); t != nil {
-					a.requestCloseEditor(a.files.active)
-				}
+		// The file panel has the keyboard: close the editor tab, and leave
+		// the shell alone. A focused terminal closes its own tab.
+		if a.files.keyboard {
+			if a.files.tab() != nil {
+				a.requestCloseEditor(a.files.active)
 			}
 			return
 		}

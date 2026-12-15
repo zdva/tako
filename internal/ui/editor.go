@@ -133,10 +133,11 @@ func editorWrapBindings() []editor.Binding {
 	return b
 }
 
-// skipEditorShortcut reports an app chord the open editor should keep.
-// Terminal search is skipped for the whole time a text buffer is open.
-// Other chords are skipped only while the editor has the keyboard, and
-// only when they are the editor's own keys.
+// skipEditorShortcut reports an app chord the editor should keep.
+// text is true while the file panel has the keyboard and a text buffer is
+// open, which is when find belongs to the editor. A focused terminal keeps
+// search. Other chords are skipped only while the editor itself has the
+// keyboard, and only when they are the editor's own keys.
 func (a *App) skipEditorShortcut(text, focused bool, s shortcut) bool {
 	if text && s.act == actFind {
 		return true

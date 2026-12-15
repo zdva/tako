@@ -35,8 +35,9 @@ const (
 	promptRename
 )
 
-// filesUI is the single file-manager sheet: one directory of one machine,
-// and editor tabs that are not shell tabs.
+// filesUI is the file manager: one directory of one machine, and editor
+// tabs that are not shell tabs. It docks beside the terminal instead of
+// covering it.
 type filesUI struct {
 	open     bool
 	local    bool
@@ -66,6 +67,18 @@ type filesUI struct {
 	// job at that empty path, and the completion hook would not re-read the
 	// folder the sheet is about to show.
 	pendingUpload string
+
+	// panelShare and listShare are fractions of the room in (0, 1]. Zero
+	// means the default. They survive closing the panel.
+	panelShare float32
+	listShare  float32
+	// maximized fills the stage with the file panel.
+	maximized bool
+	// keyboard is true when the panel had the keyboard at the end of the
+	// last frame. Shortcuts run before the panel is built, so they read it.
+	keyboard bool
+	// drag names the divider the pointer is holding.
+	drag string
 }
 
 // editKind is what a file tab shows.
@@ -244,7 +257,8 @@ func (a *App) closeFiles() {
 		f.cancel()
 		f.cancel = nil
 	}
-	*f = filesUI{}
+	panel, list := f.panelShare, f.listShare
+	*f = filesUI{panelShare: panel, listShare: list}
 }
 
 func (a *App) listFiles() { a.reloadFiles(false) }
@@ -782,44 +796,5 @@ func (a *App) acceptAsk() {
 		a.deleteNow(ask.name)
 	case askTab:
 		a.dropTab(ask.tab)
-	}
-}
-
-// filesOnTop reports that the file sheet, not another dialog, has the keyboard.
-func (a *App) filesOnTop() bool {
-	f := &a.files
-	if !f.open || a.xfer.open || a.palette.open || a.settings.open || a.sheet.open || a.rename.b != nil {
-		return false
-	}
-	return f.ask.kind == 0 && f.conflict == nil && f.prompt.kind == 0
-}
-
-// filesKeys handles save while the sheet is the window's top layer. The sheet
-// itself registers the chord: a dialog hides the window shortcut table.
-func (a *App) filesKeys(c *ui.Context) {
-	if !a.filesOnTop() {
-		return
-	}
-	a.filesSheetKeys(c)
-}
-
-// filesSheetKeys is the shortcut table for the open file sheet. Save is
-// ⌘S / Ctrl+S. Terminal search is left unregistered while a text buffer is
-// open, so the editor keeps find. Other app chords still run, except keys
-// the focused editor uses itself.
-func (a *App) filesSheetKeys(c *ui.Context) {
-	if a.editorKeepsFind() && c.Shortcut(ui.Cmd, ui.KeyS) {
-		a.saveActiveEditor()
-	}
-	focused := a.editorFocused()
-	text := a.editorKeepsFind()
-	for _, s := range shortcutTable {
-		if a.skipEditorShortcut(text, focused, s) {
-			continue
-		}
-		k, _ := s.keyOf()
-		if c.Shortcut(s.mods(), k) {
-			a.do(s.act, s.arg)
-		}
 	}
 }

@@ -23,11 +23,15 @@ system keychain (ADR 0003) were replaced by Tako's encrypted file (ADR 0023).
 - Local shells run in a pseudo-terminal Tako owns, and they take part in
   synchronized input. The 0.1.0 note that local terminals used MyGo's built-in
   PTY   describes that version.
-- File manager (`⌘⌥E`): one sheet for the current machine. A host's menu opens
-  that host's home; the block menu, the footer path, the command palette and
-  the shortcut open the session directory (OSC 7, else where the tab started,
-  else home). Text files up to 8 MiB open in editor tabs inside the sheet.
-  Upload and download join the existing transfer queue.
+- File manager (`⌘⌥E`): a panel docked beside the terminal (under it when the
+  window is narrow), so the shell stays usable while files are open. Drag the
+  divider to resize the panel, and the divider between the directory list and
+  the editor; maximize fills the stage and restore puts the split back. The
+  sizes are remembered. A host's menu opens that host's home; the block menu,
+  the footer path, the command palette and the shortcut open the session
+  directory (OSC 7, else where the tab started, else home). Text files up to
+  8 MiB open in editor tabs inside the panel. Upload and download join the
+  existing transfer queue.
 - A Mac shows built-in GPU utilization in the footer and on the monitor page,
   including a local terminal, when `ioreg` can read it. Nothing is installed
   and no administrator password is asked. An NVIDIA card is still read with

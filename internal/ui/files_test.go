@@ -64,12 +64,16 @@ func TestFiles_HostMenuOpensHomeNotStartDir(t *testing.T) {
 	if n := len(h.app.Model.Blocks()); n != 0 {
 		t.Fatalf("opening files dialed %d terminal blocks", n)
 	}
-	sheet, ok := h.tt.AccessByRole(ui.RoleDialog, "Files")
-	if !ok {
-		t.Fatal("the file sheet is not a dialog")
+	if _, ok := h.tt.AccessByRole(ui.RoleDialog, "Files"); ok {
+		t.Fatal("the file manager is a dialog over the terminal")
 	}
-	if sheet.Bounds.W < 1100 || sheet.Bounds.W > 1120 {
-		t.Fatalf("sheet width = %v, want 1120", sheet.Bounds.W)
+	panel, ok := h.tt.AccessByRole(ui.RoleGroup, "Files")
+	if !ok {
+		t.Fatal("the file panel is missing")
+	}
+	// No terminal is open, so the panel fills the stage instead of covering it.
+	if panel.Bounds.H < 600 || panel.Bounds.W < 900 {
+		t.Fatalf("panel = %v, want it to fill the stage", panel.Bounds)
 	}
 	for _, absent := range []string{"Source", "Target", "Start transfer", "Via this computer"} {
 		if h.tt.HasText(absent) {
@@ -146,6 +150,8 @@ func TestFiles_FooterPaletteAndShortcutOpenTheSessionDir(t *testing.T) {
 
 	h.press("files")
 	h.waitText("session-only.txt")
+	// The panel has the keyboard, so close-tab must not close the shell.
+	h.click("Double-click a file to edit it")
 	shells := len(h.app.Model.Focused().Tabs)
 	h.press("close-tab")
 	h.tt.Frame()
@@ -571,7 +577,9 @@ func (h *harness) focusEditor(name string) {
 	if !ok {
 		h.t.Fatalf("no editor %q; screen: %q", name, h.tt.Texts())
 	}
-	h.tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	// Near the top of the text, past the line-number gutter. The center of a
+	// tall editor is below a short file, which puts the caret on the last line.
+	h.tt.ClickAt(info.Bounds.X+64, info.Bounds.Y+10)
 	h.tt.Frame()
 }
 
