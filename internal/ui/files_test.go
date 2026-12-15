@@ -325,6 +325,11 @@ func TestFiles_SaveConflictPreservesLineEndings(t *testing.T) {
 	h.waitGone("changed on disk")
 	h.focusEditor("note.txt")
 	h.tt.Type("Q")
+	h.tt.Frame()
+	edited, ok := h.tt.AccessByRole(ui.RoleTextField, "note.txt")
+	if !ok || !strings.Contains(edited.Value, "Q") {
+		t.Fatalf("the editor did not take Q: %q", edited.Value)
+	}
 	h.tt.Key(ui.Cmd, ui.KeyS)
 	h.waitFor("reload saved", func() bool {
 		got, err := os.ReadFile(path)
@@ -577,9 +582,20 @@ func (h *harness) focusEditor(name string) {
 	if !ok {
 		h.t.Fatalf("no editor %q; screen: %q", name, h.tt.Texts())
 	}
-	// Near the top of the text, past the line-number gutter. The center of a
-	// tall editor is below a short file, which puts the caret on the last line.
-	h.tt.ClickAt(info.Bounds.X+64, info.Bounds.Y+10)
+	// Past the line-number gutter and the top padding, on an early line. The
+	// center of a tall editor is below a short file, which puts the caret on
+	// the last line and breaks the extra-cursor chord. A click in the top
+	// padding focuses the panel instead of the text, so the next keys never
+	// reach the buffer.
+	x := info.Bounds.X + 88
+	y := info.Bounds.Y + 40
+	if x > info.Bounds.X+info.Bounds.W-12 {
+		x = info.Bounds.X + info.Bounds.W/2
+	}
+	if y > info.Bounds.Y+info.Bounds.H-12 {
+		y = info.Bounds.Y + info.Bounds.H/2
+	}
+	h.tt.ClickAt(x, y)
 	h.tt.Frame()
 }
 

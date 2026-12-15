@@ -2,7 +2,7 @@ module github.com/zdva/tako
 
 go 1.27.3
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 tool github.com/egoist/mygo/cmd/mygo
 
@@ -10,8 +10,8 @@ require (
 	github.com/egoist/mygo v0.10.0
 	github.com/pkg/sftp v1.13.13
 	go.uber.org/goleak v1.3.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/text v0.44.0
 )
 
