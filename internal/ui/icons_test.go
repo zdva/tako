@@ -16,7 +16,7 @@ func TestIconsParseAndPaint(t *testing.T) {
 		iconMore, iconGrip, iconSidebar, iconMinimap, iconTerminal, iconSettings,
 		iconSync, iconTransfer, iconUp, iconDown, iconSwap, iconRefresh,
 		iconPause, iconPlay, iconEye, iconLock, iconLink, iconFolder, iconFile,
-		iconChip, iconCheck, iconAlert, iconLinux, iconWindows, iconApple, iconServer,
+		iconChip, iconCheck, iconTag, iconAlert, iconLinux, iconWindows, iconApple, iconServer,
 	}
 	for i, ic := range icons {
 		if ic == nil {
@@ -42,7 +42,7 @@ func TestIconsUseSuppliedThemeColor(t *testing.T) {
 		iconMore, iconGrip, iconSidebar, iconMinimap, iconTerminal, iconSettings,
 		iconSync, iconTransfer, iconUp, iconDown, iconSwap, iconRefresh,
 		iconPause, iconPlay, iconEye, iconLock, iconLink, iconFolder, iconFile,
-		iconChip, iconCheck, iconAlert, iconLinux, iconWindows, iconApple, iconServer,
+		iconChip, iconCheck, iconTag, iconAlert, iconLinux, iconWindows, iconApple, iconServer,
 	}
 	for i, ic := range icons {
 		light := ic.Image(24, 24, color.NRGBA{R: 24, G: 24, B: 32, A: 255})
